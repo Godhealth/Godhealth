@@ -667,7 +667,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     const choices=v4Foods.filter(allowed);
     return `<section class="card card-pad" id="ghV4Studio" style="border-color:rgba(217,180,90,.65)" aria-label="Transformation Studio">
       <p class="eyebrow">GodHealth Transformation Studio V4</p><h2 style="margin-top:8px">Personal six-month plan.</h2>
-      <p class="muted" style="margin-top:12px">Generate a safety-screened, science-informed 26-week coach draft, rooted in the Seven Daily Temple Habits. Existing assessment data and plans are never overwritten. Nothing is sent to the client automatically.</p>
+      <p class="muted" style="margin-top:12px">Generate a safety-screened, science-informed 26-week coach draft, rooted in the Seven Daily Temple Habits. Existing assessments and earlier report versions are retained. Nothing is sent to the client automatically; publish only after reviewing the saved draft.</p>
       <div class="report-note" style="margin-top:16px"><strong>Food review:</strong> ${escapeHtml(intake.MP04||"Not documented")} · ${escapeHtml(intake.MP01||"Eating style not documented")} · ${escapeHtml(intake.MP02||"Meal frequency not documented")}<br><span class="small">Only select foods you have confirmed the client tolerates and wants. The generator holds menus for unresolved allergies, medical restrictions, missing information or inadequate nutrient totals.</span></div>
       <details style="margin-top:14px"><summary class="pill" style="cursor:pointer">Review and select ingredients</summary><div style="display:grid;gap:12px;margin-top:12px">
         ${["protein","starch","veg","fruit","fat"].map(g=>`<div><p class="eyebrow">${escapeHtml(g)}</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${choices.filter(f=>f.group===g).map(f=>`<label class="report-note" style="padding:8px 10px;display:flex;gap:8px;align-items:center"><input type="checkbox" data-v4-food value="${escapeHtml(f.id)}" style="accent-color:var(--gold-2)"><span>${escapeHtml(f.name)}${likes.includes(f.pref)?' <span class="pill ok">Preferred</span>':""}</span></label>`).join("")||'<p class="small">No matching confirmed food style.</p>'}</div></div>`).join("")}
@@ -681,7 +681,17 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       <div class="btn-row" style="margin-top:18px"><button type="button" class="btn btn-gold" id="ghV4Generate">Generate 6-month coach draft</button></div>
       <p class="small" role="status" aria-live="polite" id="ghV4Message" style="margin-top:12px">Select reviewed foods for a nutrition draft, or generate the lifestyle and assessment report first.</p>
       <div id="ghV4Preview" style="margin-top:16px"></div>
-      <div id="ghV4Downloads" class="btn-row hidden" style="margin-top:16px"><button class="btn btn-outline" type="button" data-v4-report="summary">Kingdom Capacity Report PDF</button><button class="btn btn-outline" type="button" data-v4-report="lifestyle">6-Month Lifestyle Plan PDF</button><button class="btn btn-outline" type="button" data-v4-report="nutrition">Biblical Nutrition Plan PDF</button></div>
+      <div id="ghV4Downloads" class="btn-row hidden" style="margin-top:16px"><button class="btn btn-outline" type="button" data-v4-report="summary">Preview Kingdom Capacity PDF</button><button class="btn btn-outline" type="button" data-v4-report="lifestyle">Preview 6-Month Lifestyle PDF</button><button class="btn btn-outline" type="button" data-v4-report="nutrition">Preview Biblical Nutrition PDF</button></div>
+      <section id="ghV4Approval" class="report-note hidden" style="margin-top:20px">
+        <p class="eyebrow">Review &amp; publish</p>
+        <h3 style="margin:8px 0">Release selected reports to the client</h3>
+        <p class="small">Only reviewed, eligible reports are available. Download and inspect every report before approving. Publication is private and does not send an email.</p>
+        <div id="ghV4ReportChoices" style="display:grid;gap:8px;margin-top:12px"></div>
+        <label style="display:flex;gap:10px;margin-top:12px"><input type="checkbox" id="ghV4Reviewed"><span>I reviewed each selected PDF, verified the inputs, and confirmed the guidance is appropriate and safe for this client.</span></label>
+        <label style="display:flex;gap:10px;margin-top:12px"><input type="checkbox" id="ghV4QualifiedNutrition"><span>For nutrition only: a qualified nutrition professional verified nutrient adequacy (including micronutrients), actual food data, allergy safety and individual requirements. This is not a substitute for clinical care.</span></label>
+        <div class="btn-row" style="margin-top:14px"><button type="button" class="btn btn-gold" id="ghV4Publish">Approve &amp; publish selected reports</button></div>
+      </section>
+      <section style="margin-top:20px"><h3>Published reports</h3><div id="ghV4Published" style="display:grid;gap:10px;margin-top:10px"><p class="small">Checking publication status...</p></div></section>
     </section>`;
   }
   function v4Options(){
@@ -707,38 +717,94 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   }
   function bindV4Studio(runId){
     const studio=$("ghV4Studio");if(!studio)return;
-    const message=$("ghV4Message"),downloads=$("ghV4Downloads"),generate=$("ghV4Generate");
-    let snapshot=null,busy=false,revision=0;
+    const message=$("ghV4Message"),downloads=$("ghV4Downloads"),generate=$("ghV4Generate"),approval=$("ghV4Approval"),publish=$("ghV4Publish");
+    const names={summary:"Kingdom Capacity Report",lifestyle:"6-Month Lifestyle Plan",nutrition:"Biblical Nutrition Plan"};
+    let draft=null,busy=false,revision=0,published=[],previewed=new Set();
     const same=()=>state.selectedRunId===runId&&$("ghV4Studio")===studio&&Boolean(state.session?.user?.id);
-    studio.addEventListener("change",()=>{revision++;snapshot=null;downloads.classList.add("hidden");if(!busy)message.textContent="Inputs changed. Generate a new draft before exporting.";});
-    async function request(action,options){
-      const {data,error}=await state.supabase.functions.invoke("gh-transformation-v4",{body:{run_id:runId,action,options}});
+    function eligible(k){const p=draft?.plan;return Boolean(draft?.current&&p&&Array.isArray(p.flags)&&p.flags.length===0&&(k==="summary"||k==="lifestyle"&&p.trainingPlan?.status==="draft_for_coach"||k==="nutrition"&&p.menu?.status==="draft_passed_macro_checks"&&p.menu?.days?.length===7));}
+    function selected(){return Array.from(studio.querySelectorAll("[data-v4-approve]:checked")).map(el=>el.value);}
+    function updateButtons(){
+      generate.disabled=busy;
+      downloads.querySelectorAll("button").forEach(b=>b.disabled=busy||!draft?.current);
+      const kinds=selected();
+      publish.disabled=busy||!draft?.current||!kinds.length||!kinds.every(k=>eligible(k)&&previewed.has(k))||!$("ghV4Reviewed").checked||(kinds.includes("nutrition")&&!$("ghV4QualifiedNutrition").checked);
+      studio.querySelectorAll("[data-v4-withdraw]").forEach(b=>b.disabled=busy);
+    }
+    function renderPublished(){
+      const mount=$("ghV4Published");mount.replaceChildren();
+      if(!published.length){const p=document.createElement("p");p.className="small";p.textContent="No V4 reports published.";mount.append(p);return;}
+      for(const report of published){
+        const row=document.createElement("div");row.className="report-note";row.style.display="flex";row.style.gap="10px";row.style.flexWrap="wrap";
+        const text=document.createElement("span");text.style.flex="1";text.textContent=(names[report.kind]||report.kind)+" — "+(report.current?"Available to client":"Outdated / unavailable")+" · "+new Date(report.approved_at).toLocaleString();
+        const button=document.createElement("button");button.type="button";button.className="btn btn-outline";button.textContent="Withdraw";button.dataset.v4Withdraw=report.kind;
+        button.addEventListener("click",()=>execute("withdraw",report.kind));row.append(text,button);mount.append(row);
+      }
+    }
+    function showDraft(value){
+      draft=value||null;previewed=new Set();$("ghV4Reviewed").checked=false;$("ghV4QualifiedNutrition").checked=false;
+      downloads.classList.toggle("hidden",!draft?.current);approval.classList.toggle("hidden",!draft?.current);
+      $("ghV4Preview").innerHTML=draft?.plan?v4Preview(draft.plan):"";
+      const choices=$("ghV4ReportChoices");choices.replaceChildren();
+      for(const [k,name] of Object.entries(names)){
+        const label=document.createElement("label");label.style.display="flex";label.style.gap="10px";
+        const cb=document.createElement("input");cb.type="checkbox";cb.dataset.v4Approve=k;cb.value=k;cb.disabled=!eligible(k);
+        const txt=document.createElement("span");txt.textContent=name+(eligible(k)?" — preview required":" — blocked; review safety or missing data");
+        label.append(cb,txt);choices.append(label);
+      }
+      updateButtons();
+    }
+    studio.addEventListener("change",event=>{
+      if(event.target.matches("[data-v4-food],[data-v4-progress],#ghV4FoodConfirmed")){
+        revision++;showDraft(null);message.textContent="Inputs changed. Generate and review a new saved draft.";
+      }
+      updateButtons();
+    });
+    async function request(action,extra={}){
+      const {data,error}=await state.supabase.functions.invoke("gh-transformation-v4",{body:{run_id:runId,action,...extra}});
       if(error)throw Error((await getFunctionErrorMessage(error))||error.message);
-      if(!data?.ok)throw Error(data?.error||"Report was not generated.");
+      if(!data?.ok)throw Error(data?.error||"Report action was not confirmed.");
       return data;
     }
-    async function execute(action){
-      if(busy||!same())return;
-      busy=true;generate.disabled=true;downloads.querySelectorAll("button").forEach(b=>b.disabled=true);
-      const sid=state.session.user.id,startRevision=revision;
-      try{
-        const opts=action==="generate"?v4Options():snapshot;
-        if(!opts)throw Error("Generate a fresh draft first.");
-        message.textContent=action==="generate"?"Generating private coach draft...":"Preparing private PDF...";
-        const data=await request(action,opts);
-        if(!same()||state.session.user.id!==sid)return;
-        if(startRevision!==revision){message.textContent="Inputs changed. Generate a new draft.";return;}
-        if(action==="generate"){
-          snapshot=opts;$("ghV4Preview").innerHTML=v4Preview(data.plan);downloads.classList.remove("hidden");message.textContent="Draft generated. Review the safety notes and download the reports.";
-        }else{
-          if(typeof data.pdf_base64!=="string"||!data.pdf_base64.length)throw Error("PDF was not returned.");
-          const binary=atob(data.pdf_base64),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:"application/pdf"});
-          const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=data.filename||"GodHealth-V4-coach-draft.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);message.textContent="PDF generated for private coach review.";
-        }
-      }catch(err){if(same())message.textContent="Could not generate: "+String(err.message||"Try again.");}
-      finally{busy=false;if(same()){generate.disabled=false;downloads.querySelectorAll("button").forEach(b=>b.disabled=false);}}
+    async function reload(restore=true){
+      const data=await request("load");if(!same())return;
+      published=Array.isArray(data.published)?data.published:[];renderPublished();
+      if(restore){showDraft(data.draft);message.textContent=data.draft?(data.draft.current?"Saved draft loaded. Preview each report before publishing.":"Saved draft is outdated. Generate a new version."):"Generate a private coach draft.";}
+      updateButtons();
     }
-    generate.addEventListener("click",()=>execute("generate"));downloads.querySelectorAll("[data-v4-report]").forEach(b=>b.addEventListener("click",()=>execute(b.dataset.v4Report)));
+    async function execute(action,kind){
+      if(busy||!same())return;
+      if(action==="publish"&&(publish.disabled||!window.confirm("Publish these reviewed reports to this client's private assessment portal? Earlier versions are retained.")))return;
+      if(action==="withdraw"&&!window.confirm("Withdraw "+(names[kind]||kind)+" from the client portal? The stored report will be retained."))return;
+      busy=true;updateButtons();const sid=state.session.user.id,startRevision=revision;
+      try{
+        if(action==="withdraw"){
+          message.textContent="Withdrawing report...";
+          const {data,error}=await state.supabase.rpc("gh_v4_withdraw",{p_run:runId,p_kind:kind});
+          if(error||!data?.ok)throw Error(error?.message||"Withdrawal not confirmed.");
+          if(same()&&state.session.user.id===sid){await reload(false);message.textContent="Report withdrawn. Historical data retained.";}return;
+        }
+        const extra=action==="generate"?{options:v4Options()}:action==="publish"?{draft_id:draft?.id,reports:selected(),review_confirmed:$("ghV4Reviewed").checked,qualified_nutrition_review:$("ghV4QualifiedNutrition").checked}:{draft_id:draft?.id};
+        if(action!=="generate"&&!extra.draft_id)throw Error("Generate a saved draft first.");
+        message.textContent=action==="generate"?"Generating and saving private coach draft...":action==="publish"?"Publishing selected reviewed reports...":"Preparing saved draft PDF...";
+        const data=await request(action,extra);
+        if(!same()||state.session.user.id!==sid)return;
+        if(startRevision!==revision){message.textContent="Inputs changed. Refresh publication status or generate a new draft.";return;}
+        if(action==="generate"){
+          showDraft({id:data.draft_id,current:true,plan:data.plan});published=Array.isArray(data.published)?data.published:[];renderPublished();message.textContent="Draft saved. Preview and review each report before publishing.";
+        }else if(action==="publish"){
+          await reload(false);$("ghV4Reviewed").checked=false;$("ghV4QualifiedNutrition").checked=false;studio.querySelectorAll("[data-v4-approve]").forEach(cb=>cb.checked=false);
+          message.textContent="Selected reports published to the client's private KCA portal.";
+        }else{
+          if(typeof data.pdf_base64!=="string"||!data.pdf_base64.startsWith("JVBERi0"))throw Error("Valid PDF was not returned.");
+          const binary=atob(data.pdf_base64),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:"application/pdf"});
+          const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=data.filename||"GodHealth-V4-coach-draft.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
+          previewed.add(action);message.textContent="Saved draft PDF downloaded. Inspect it before confirming review.";
+        }
+      }catch(err){if(same())message.textContent="Action not confirmed: "+String(err.message||"Refresh and try again.");}
+      finally{busy=false;if(same())updateButtons();}
+    }
+    generate.addEventListener("click",()=>execute("generate"));publish.addEventListener("click",()=>execute("publish"));downloads.querySelectorAll("[data-v4-report]").forEach(b=>b.addEventListener("click",()=>execute(b.dataset.v4Report)));
+    busy=true;updateButtons();reload().catch(err=>{if(same()){$("ghV4Published").textContent="Publication status unavailable.";message.textContent="Could not load saved draft: "+String(err.message||"Refresh and try again.");}}).finally(()=>{busy=false;if(same())updateButtons();});
   }
 
   function renderTwelveWeekPlanDownload(detail){
