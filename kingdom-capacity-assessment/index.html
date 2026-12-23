@@ -350,7 +350,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     $("authPanel").classList.add("hidden");
     $("startPanel").classList.remove("hidden");
     const p = $("startPanel").querySelector(".muted");
-    if(p && user && user.email) p.textContent = "Signed in as " + user.email + ". This premium V3 assessment is ready.";
+    if(p && user && user.email) p.textContent = "Signed in as " + user.email + ". Your premium six-month transformation assessment is ready.";
   }
 
   function showAccessRequired(message){
@@ -534,13 +534,6 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       if(event.target.matches("[data-intake]")){
         readCurrentIntake(false);
         saveDraft();
-        const field = currentIntakeField();
-        if(field && ["single_select", "scale_0_10", "boolean"].includes(field.type) && state.intake[field.id] !== "" && state.intake[field.id] != null){
-          window.setTimeout(() => {
-            if(!document.getElementById("screenCore")?.classList.contains("active")) return;
-            goToNextIntake();
-          }, 180);
-        }
       }
       if(event.target.matches("[data-intake-radio]")){
         const group = event.target.closest("[role='radiogroup']");
@@ -548,10 +541,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
         event.target.closest(".choice-pill")?.classList.add("is-selected");
         readCurrentIntake(false);
         saveDraft();
-        window.setTimeout(() => {
-          if(!document.getElementById("screenCore")?.classList.contains("active")) return;
-          goToNextIntake();
-        }, 180);
+
       }
       if(event.target.matches("[data-intake-option]")){
         event.target.closest(".choice-pill")?.classList.toggle("is-selected", event.target.checked);
@@ -595,11 +585,11 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   function renderSafety(){
     const mount = $("safetyList");
     mount.innerHTML = (state.definition.safety_gates || []).map(gate => {
-      const val = state.safety_answers[gate.id] || "no";
+      const val = state.consent.explicit_safety_v4===true ? state.safety_answers[gate.id] : "";
       return `<div class="question-card">
         <strong>${escapeHtml(gate.question || gate.prompt || gate.if_yes || gate.id)}</strong>
         <div class="yesno">
-          <label><input type="radio" name="${escapeHtml(gate.id)}" value="no" ${val !== "yes" ? "checked" : ""}> No</label>
+          <label><input type="radio" name="${escapeHtml(gate.id)}" value="no" ${val === "no" ? "checked" : ""}> No</label>
           <label><input type="radio" name="${escapeHtml(gate.id)}" value="yes" ${val === "yes" ? "checked" : ""}> Yes</label>
         </div>
       </div>`;
@@ -610,33 +600,55 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     const name = ($("clientName").value || "").trim();
     if(!name){ alert("Please enter your full name before continuing."); $("clientName").focus(); return false; }
     if(!$("consent").checked){ alert("Please confirm the assessment consent before continuing."); return false; }
-    state.consent = { accepted:true, full_name:name, accepted_at:new Date().toISOString(), version:"3.0.0" };
+    const answers={};
+    for(const gate of state.definition.safety_gates||[]){
+      const checked=document.querySelector(`input[name="${gate.id}"]:checked`);
+      if(!checked || !["yes","no"].includes(checked.value)){alert("Please answer every safety question explicitly.");document.querySelector(`input[name="${gate.id}"]`)?.focus();return false;}
+      answers[gate.id]=checked.value;
+    }
+    state.consent = { accepted:true, full_name:name, accepted_at:new Date().toISOString(), version:"3.0.0", explicit_safety_v4:true };
     state.intake.full_name = name;
-    state.safety_answers = Object.fromEntries((state.definition.safety_gates || []).map(gate => {
-      const checked = document.querySelector(`input[name="${gate.id}"]:checked`);
-      return [gate.id, checked ? checked.value : "no"];
-    }));
+    state.safety_answers=answers;
     return true;
   }
 
   function visibleIntakeFields(){
-    return (state.definition.personal_transformation_intake || []).filter(field => shouldShowField(field));
+    const omitted=new Set(["HI2","HI3","HI7","NU11","RC1","RC2","FA4","EN6","GL6"]);
+    return (state.definition.personal_transformation_intake || []).filter(field => !omitted.has(field.id) && shouldShowField(field));
   }
 
   function simpleField(field){
-    return { ...field, label:simpleIntakeLabels[field.id] || field.label || field.id };
+    const updatedLabels={GL1:"What is your main six-month goal?",GL7:"How ready are you to change over the next six months?",HI1:"What was your weight about 3 months ago? (kg)",HI6:"Why did earlier attempts stop, fail or lead to weight regain?",PR2:"Which sex-based equation should be used for your initial energy estimate? (Discuss individual needs with your coach.)"};
+    return { ...field, label:updatedLabels[field.id]||simpleIntakeLabels[field.id] || field.label || field.id };
   }
 
   function visibleSimpleIntakeFields(){
     return visibleIntakeFields().map(simpleField);
   }
 
-  function currentIntakeField(){
-    const fields = visibleSimpleIntakeFields();
-    if(!fields.length) return null;
-    state.intake_index = Math.min(Math.max(Number(state.intake_index) || 0, 0), fields.length - 1);
-    return fields[state.intake_index];
+  function intakeScreens(fields=visibleSimpleIntakeFields()){
+    const groups=[
+      ["PR1","PR2","PR3","PR4"],["GH4_MEDICAL","GH9_LABS"],["PR5","PR6"],["PR7","PR8"],["PR9","PR10","GH1_DAY"],
+      ["GL1","GL2"],["GL5","GL7"],["HI1","HI4"],["HI5","HI6"],
+      ["NU1","NU2","GH2_FOOD"],["GH3_WATER","NU9","NU10"],["NU3","NU4","NU5"],["NU6","NU7","NU8"],
+      ["NU12","NU13"],["MP01","MP02","MP03"],["MP05","MP06","MP07"],["MP08","MP09"],["MP11","MP12"],["MP13","MP14"],
+      ["TR1","TR2","GH5_MODERATE","GH6_VIGOROUS"],["TR3","TR4","TR5","TR6"],["TR7","TR8"],["TR9","TR10"],
+      ["SL1","SL2","SL3"],["SL4","SL5"],["SL6","GH7_ENERGY","SL7"],["EN1","EN2"],["EN3","EN4"],["EN5","EN7"],["SS1","SS2"]
+    ];
+    const keys=new Map();groups.forEach((g,n)=>g.forEach(id=>keys.set(id,"g"+n)));
+    const screens=new Map();
+    for(const field of fields){const key=keys.get(field.id)||field.id;if(!screens.has(key))screens.set(key,[]);screens.get(key).push(field);}
+    return Array.from(screens.values());
   }
+
+  function currentIntakeScreen(){
+    const screens=intakeScreens();
+    if(!screens.length)return [];
+    state.intake_index=Math.min(Math.max(Number(state.intake_index)||0,0),screens.length-1);
+    return screens[state.intake_index];
+  }
+
+  function currentIntakeField(){return currentIntakeScreen()[0]||null;}
 
   function coreQuestions(){
     return KCA.coreQuestions(state.definition).map(question => ({
@@ -695,37 +707,31 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     screen.querySelector(".card").innerHTML = `
       <p class="eyebrow">Adaptive intake</p>
       <h2>Your personal context.</h2>
-      <p class="lead" style="margin-top:14px">One question at a time. Your answers help your coach understand your goals, lifestyle and current capacity.</p>
+      <p class="lead" style="margin-top:14px">Related questions are grouped into short steps. Your answers help your coach build your six-month lifestyle transformation.</p>
       <div id="intakeFields"></div>`;
-    const firstMissing = visibleSimpleIntakeFields().findIndex(field => field.required && !hasReportValue(state.intake[field.id]));
+    const firstMissing = intakeScreens().findIndex(fields=>fields.some(field=>field.required&&!hasReportValue(state.intake[field.id])));
     if(firstMissing >= 0 && !(state.intake_index > 0)) state.intake_index = firstMissing;
     renderIntakeFields();
   }
 
   function renderIntakeFields(){
-    const fields = visibleSimpleIntakeFields();
-    const field = currentIntakeField();
-    const mount = $("intakeFields");
-    if(!mount) return;
-    if(!field){
-      mount.innerHTML = `<div class="assessment-question-shell"><div class="report-note">No personal intake questions are available yet.</div></div>`;
-      return;
-    }
-    mount.innerHTML = `
+    const screens=intakeScreens(),fields=currentIntakeScreen(),mount=$("intakeFields");
+    if(!mount)return;
+    if(!fields.length){mount.innerHTML='<div class="report-note">No personal intake questions are available yet.</div>';return;}
+    mount.innerHTML=`
       <div class="assessment-question-shell">
-        <div class="question-step"><span>Question ${state.intake_index + 1} of ${fields.length}</span><span>${escapeHtml((field.section || "intake").replace(/_/g, " "))}</span></div>
-        <div class="question-card">
-          ${fieldHtml(field)}
-          ${field.type === "multi_select" ? `<p class="question-helper">Choose every answer that applies, then press Next.</p>` : ""}
-          ${field.type === "text" || field.type === "long_text" || field.type === "textarea" || field.type === "integer" || field.type === "decimal" || field.type === "number" ? `<p class="question-helper">Type your answer, then press Next.</p>` : ""}
+        <div class="question-step"><span>Step ${state.intake_index+1} of ${screens.length}</span><span>${escapeHtml((fields[0].section||"intake").replace(/_/g," "))}</span></div>
+        <div class="question-card" style="display:grid;gap:18px">
+          ${fields.map(field=>fieldHtml(field)).join("")}
+          <p class="question-helper">Answer what applies. Required fields are marked *. Press Next when ready.</p>
         </div>
         <div class="wizard-actions">
-          <button class="btn btn-outline" id="intakeBackBtn" type="button">${state.intake_index === 0 ? "Back To Safety" : "Previous Question"}</button>
-          <button class="btn btn-gold" id="intakeNextBtn" type="button">${state.intake_index === fields.length - 1 ? "Continue To 24 Core" : "Next Question"}</button>
+          <button class="btn btn-outline" id="intakeBackBtn" type="button">${state.intake_index===0?"Back To Safety":"Previous Step"}</button>
+          <button class="btn btn-gold" id="intakeNextBtn" type="button">${state.intake_index===screens.length-1?"Continue To 24 Core":"Next Step"}</button>
         </div>
       </div>`;
-    $("intakeBackBtn").addEventListener("click", goToPreviousIntake);
-    $("intakeNextBtn").addEventListener("click", goToNextIntake);
+    $("intakeBackBtn").addEventListener("click",goToPreviousIntake);
+    $("intakeNextBtn").addEventListener("click",goToNextIntake);
   }
 
   function fieldHtml(field){
@@ -748,7 +754,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
         ${["No", "Yes"].map(option => {
           const optionValue = option.toLowerCase();
           const id = `${field.id}-${optionValue}`;
-          const checked = String(value || "") === optionValue || value === (optionValue === "yes");
+          const checked = (typeof value==="string"&&value.toLowerCase()===optionValue)||value===(optionValue==="yes");
           return `<label class="choice-pill ${checked ? "is-selected" : ""}" for="${escapeHtml(id)}"><input data-intake-radio id="${escapeHtml(id)}" name="${escapeHtml(field.id)}" value="${optionValue}" type="radio" ${checked ? "checked" : ""}><span>${option}</span></label>`;
         }).join("")}
       </div></div>`;
@@ -765,36 +771,35 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     }
     const inputType = field.type === "integer" || field.type === "decimal" || field.type === "number" ? "number" : "text";
     const step = field.type === "decimal" ? " step=\"0.1\"" : "";
-    return `<div class="form-field"><label for="${escapeHtml(field.id)}">${label}</label><input class="input" type="${inputType}"${step} ${attrs} value="${escapeHtml(value || "")}" placeholder="${escapeHtml(field.placeholder || "")}"></div>`;
+    const bounds=(field.min!=null?` min="${escapeHtml(field.min)}"`:"")+(field.max!=null?` max="${escapeHtml(field.max)}"`:"");
+    return `<div class="form-field"><label for="${escapeHtml(field.id)}">${label}</label><input class="input" type="${inputType}"${step}${bounds} ${attrs} value="${escapeHtml(value ?? "")}" placeholder="${escapeHtml(field.placeholder || "")}"></div>`;
   }
 
-  function readCurrentIntake(validate = true){
-    const field = currentIntakeField();
-    if(!field) return true;
-      const el = document.getElementById(field.id);
-      if(!el) return true;
+  function validateFieldValue(field,value){
+    if(field.required&&!hasReportValue(value))return "Please complete: "+field.label;
+    if(!hasReportValue(value))return "";
+    if(["integer","decimal","number","scale_0_10"].includes(field.type)){
+      const n=Number(value),low=field.type==="scale_0_10"?0:field.min,high=field.type==="scale_0_10"?10:field.max;
+      if(!Number.isFinite(n)||(field.type==="integer"&&!Number.isInteger(n))||(low!=null&&n<low)||(high!=null&&n>high))return "Please enter a valid value for: "+field.label;
+    }
+    return "";
+  }
+
+  function readCurrentIntake(validate=true){
+    const fields=currentIntakeScreen();
+    for(const field of fields){
+      const el=$(field.id);if(!el)continue;
       let value;
-      if(el.matches("[data-intake-multi]")) value = Array.from(el.querySelectorAll("input[type='checkbox']:checked")).map(option => option.value);
-      else if(el.matches("[role='radiogroup']")) {
-        const checked = el.querySelector("input[type='radio']:checked");
-        value = checked ? checked.value : "";
-        if(field.type === "boolean") value = value === "yes";
-      }
-      else if(el.tagName === "SELECT" && el.multiple) value = Array.from(el.selectedOptions).map(option => option.value);
-      else value = el.value;
-      if(typeof value === "string") value = value.trim();
-      if((field.type === "integer" || field.type === "decimal" || field.type === "number" || field.type === "scale_0_10") && value !== "") value = Number(value);
-      if(field.type === "scale_0_10" && value !== "" && (!Number.isFinite(value) || value < 0 || value > 10)){
-        alert("Please choose a number from 0 to 10 for: " + (field.label || field.id));
-        el.focus();
-        return false;
-      }
-      if(validate && field.required && (value === "" || value == null || (Array.isArray(value) && !value.length))){
-        alert("Please complete: " + (field.label || field.id));
-        el.focus();
-        return false;
-      }
-      state.intake[field.id] = value;
+      if(el.matches("[data-intake-multi]"))value=Array.from(el.querySelectorAll("input[type='checkbox']:checked")).map(o=>o.value);
+      else if(el.matches("[role='radiogroup']")){const checked=el.querySelector("input[type='radio']:checked");value=checked?checked.value==="yes":"";}
+      else if(el.tagName==="SELECT"&&el.multiple)value=Array.from(el.selectedOptions).map(o=>o.value);
+      else value=el.value;
+      if(typeof value==="string")value=value.trim();
+      if(["integer","decimal","number","scale_0_10"].includes(field.type)&&value!=="")value=Number(value);
+      state.intake[field.id]=value;
+      const error=validateFieldValue(field,value);
+      if(validate&&error){alert(error);el.focus();return false;}
+    }
     return true;
   }
 
@@ -804,21 +809,11 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   }
 
   function validateStoredIntake(){
-    const fields = visibleSimpleIntakeFields();
-    for(let index = 0; index < fields.length; index += 1){
-      const field = fields[index];
-      const value = state.intake[field.id];
-      if(field.type === "scale_0_10" && value !== "" && value != null && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 10)){
-        alert("Please choose a number from 0 to 10 for: " + (field.label || field.id));
-        state.intake_index = index;
-        renderIntakeFields();
-        return false;
-      }
-      if(field.required && !hasReportValue(value)){
-        alert("Please complete: " + (field.label || field.id));
-        state.intake_index = index;
-        renderIntakeFields();
-        return false;
+    const screens=intakeScreens();
+    for(let index=0;index<screens.length;index++){
+      for(const field of screens[index]){
+        const error=validateFieldValue(field,state.intake[field.id]);
+        if(error){alert(error);state.intake_index=index;renderIntakeFields();return false;}
       }
     }
     return true;
@@ -826,8 +821,8 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
 
   function goToNextIntake(){
     if(!readCurrentIntake(true)) return;
-    const fields = visibleSimpleIntakeFields();
-    if(state.intake_index < fields.length - 1){
+    const screens = intakeScreens();
+    if(state.intake_index < screens.length - 1){
       state.intake_index += 1;
       renderIntakeFields();
       saveDraft();
@@ -983,6 +978,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
         alert("Your secure login session expired before saving. Your answers are saved in this browser. Please open your secure assessment link again, then press Submit For Coach Review.");
         return;
       }
+      if(state.consent.explicit_safety_v4!==true||!(state.definition.safety_gates||[]).every(g=>["yes","no"].includes(state.safety_answers[g.id]))){alert("Please review and confirm every safety question before submitting.");renderIntro();showScreen("intro");return;}
       normalizeStoredIntakeValues();
       if(!validateStoredIntake()){ showScreen("core"); return; }
       const missing = coreQuestions().filter(q => state.core_answers[q.id] === undefined).map(q => q.id);
