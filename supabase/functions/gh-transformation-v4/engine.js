@@ -1,0 +1,387 @@
+// GodHealth V4 deterministic draft engine; no external client data transmission.
+export const foods=[
+  {
+    "id": "chicken",
+    "name": "Roasted chicken breast",
+    "group": "protein",
+    "tag": "meat",
+    "fdc": 171477,
+    "kcal": 165,
+    "p": 31,
+    "c": 0,
+    "f": 3.57,
+    "fibre": 0,
+    "sat": 1.01,
+    "sodium": 74,
+    "min": 60,
+    "max": 220,
+    "pref": "Chicken"
+  },
+  {
+    "id": "salmon",
+    "name": "Cooked salmon",
+    "group": "protein",
+    "tag": "fish",
+    "fdc": 175168,
+    "kcal": 206,
+    "p": 22.1,
+    "c": 0,
+    "f": 12.4,
+    "fibre": 0,
+    "sat": 2.4,
+    "sodium": 61,
+    "min": 60,
+    "max": 180,
+    "pref": "Fish"
+  },
+  {
+    "id": "egg",
+    "name": "Hard-boiled egg",
+    "group": "protein",
+    "tag": "egg",
+    "fdc": 173424,
+    "kcal": 155,
+    "p": 12.6,
+    "c": 1.12,
+    "f": 10.6,
+    "fibre": 0,
+    "sat": 3.27,
+    "sodium": 124,
+    "min": 50,
+    "max": 150,
+    "pref": "Eggs"
+  },
+  {
+    "id": "yogurt",
+    "name": "Plain Greek yogurt (pasteurized)",
+    "group": "protein",
+    "tag": "milk",
+    "fdc": 170894,
+    "kcal": 59,
+    "p": 10.2,
+    "c": 3.6,
+    "f": 0.39,
+    "fibre": 0,
+    "sat": 0.12,
+    "sodium": 36,
+    "min": 100,
+    "max": 350,
+    "pref": "Greek yogurt / cottage cheese"
+  },
+  {
+    "id": "tofu",
+    "name": "Firm calcium-set tofu",
+    "group": "protein",
+    "tag": "soy",
+    "fdc": 172475,
+    "kcal": 144,
+    "p": 17.3,
+    "c": 2.78,
+    "f": 8.72,
+    "fibre": 2.3,
+    "sat": 1.26,
+    "sodium": 14,
+    "min": 80,
+    "max": 250,
+    "pref": "Tofu / tempeh"
+  },
+  {
+    "id": "lentil",
+    "name": "Cooked unsalted lentils",
+    "group": "protein",
+    "tag": "plant",
+    "fdc": 172421,
+    "kcal": 116,
+    "p": 9.02,
+    "c": 20.1,
+    "f": 0.38,
+    "fibre": 7.9,
+    "sat": 0.05,
+    "sodium": 2,
+    "min": 80,
+    "max": 250,
+    "pref": "Beans / lentils"
+  },
+  {
+    "id": "chickpea",
+    "name": "Cooked unsalted chickpeas",
+    "group": "protein",
+    "tag": "plant",
+    "fdc": 173757,
+    "kcal": 164,
+    "p": 8.86,
+    "c": 27.4,
+    "f": 2.59,
+    "fibre": 7.6,
+    "sat": 0.27,
+    "sodium": 7,
+    "min": 80,
+    "max": 250,
+    "pref": "Beans / lentils"
+  },
+  {
+    "id": "oats",
+    "name": "Dry plain oats",
+    "group": "starch",
+    "tag": "oat",
+    "fdc": 173904,
+    "kcal": 379,
+    "p": 13.2,
+    "c": 67.7,
+    "f": 6.52,
+    "fibre": 10.1,
+    "sat": 1.11,
+    "sodium": 6,
+    "min": 25,
+    "max": 100,
+    "pref": "Oats"
+  },
+  {
+    "id": "barley",
+    "name": "Cooked pearled barley",
+    "group": "starch",
+    "tag": "gluten",
+    "fdc": 170285,
+    "kcal": 123,
+    "p": 2.26,
+    "c": 28.2,
+    "f": 0.44,
+    "fibre": 3.8,
+    "sat": 0.09,
+    "sodium": 3,
+    "min": 80,
+    "max": 300,
+    "pref": "Other (describe below)"
+  },
+  {
+    "id": "sweetpotato",
+    "name": "Baked sweet potato flesh",
+    "group": "starch",
+    "tag": "plant",
+    "fdc": 168483,
+    "kcal": 90,
+    "p": 2.01,
+    "c": 20.7,
+    "f": 0.15,
+    "fibre": 3.3,
+    "sat": 0.05,
+    "sodium": 36,
+    "min": 80,
+    "max": 350,
+    "pref": "Potatoes / sweet potatoes"
+  },
+  {
+    "id": "broccoli",
+    "name": "Cooked unsalted broccoli",
+    "group": "veg",
+    "tag": "plant",
+    "fdc": 169967,
+    "kcal": 35,
+    "p": 2.38,
+    "c": 7.18,
+    "f": 0.41,
+    "fibre": 3.3,
+    "sat": 0.08,
+    "sodium": 41,
+    "min": 100,
+    "max": 200,
+    "pref": "Broccoli / cauliflower"
+  },
+  {
+    "id": "carrot",
+    "name": "Cooked unsalted carrots",
+    "group": "veg",
+    "tag": "plant",
+    "fdc": 170394,
+    "kcal": 35,
+    "p": 0.76,
+    "c": 8.22,
+    "f": 0.18,
+    "fibre": 3,
+    "sat": 0.03,
+    "sodium": 58,
+    "min": 100,
+    "max": 200,
+    "pref": "Carrots"
+  },
+  {
+    "id": "apple",
+    "name": "Raw apple with skin",
+    "group": "fruit",
+    "tag": "plant",
+    "fdc": 171688,
+    "kcal": 52,
+    "p": 0.26,
+    "c": 13.8,
+    "f": 0.17,
+    "fibre": 2.4,
+    "sat": 0.03,
+    "sodium": 1,
+    "min": 100,
+    "max": 200,
+    "pref": "Apples / pears"
+  },
+  {
+    "id": "grape",
+    "name": "Raw grapes",
+    "group": "fruit",
+    "tag": "plant",
+    "fdc": 174683,
+    "kcal": 69,
+    "p": 0.72,
+    "c": 18.1,
+    "f": 0.16,
+    "fibre": 0.9,
+    "sat": 0.05,
+    "sodium": 2,
+    "min": 100,
+    "max": 200,
+    "pref": "Grapes"
+  },
+  {
+    "id": "almond",
+    "name": "Unsalted almonds",
+    "group": "fat",
+    "tag": "tree_nut",
+    "fdc": 170567,
+    "kcal": 579,
+    "p": 21.2,
+    "c": 21.6,
+    "f": 49.9,
+    "fibre": 12.5,
+    "sat": 3.8,
+    "sodium": 1,
+    "min": 10,
+    "max": 30,
+    "pref": "Nuts"
+  },
+  {
+    "id": "olive",
+    "name": "Olive oil (use extra virgin)",
+    "group": "fat",
+    "tag": "plant",
+    "fdc": 171413,
+    "kcal": 884,
+    "p": 0,
+    "c": 0,
+    "f": 100,
+    "fibre": 0,
+    "sat": 13.8,
+    "sodium": 2,
+    "min": 5,
+    "max": 20,
+    "pref": "Olive oil"
+  }
+];
+export function buildGHPlan(detail,options,foods) {
+ const i=detail?.intake?.intake||detail?.engine_run?.input_snapshot?.intake||{}, run=detail?.run||{}, safety=run.safety_flags||{}, scores=run.score_snapshot||{};
+ const norm=v=>String(v??"").trim().toLowerCase(), val=k=>i[k], str=k=>String(i[k]??"").trim(), num=k=>str(k)===""?null:Number.isFinite(Number(i[k]))?Number(i[k]):null;
+ const clip=(v,l,h)=>Math.max(l,Math.min(h,v)), rnd=(v,d=0)=>Math.round(v*10**d)/10**d, unique=a=>[...new Set(a)];
+ const flags=[], dataGaps=[], priorities=[];
+ const gates=detail?.intake?.safety_answers||{};
+ for(let n=1;n<=6;n++){const v=norm(gates["G"+n]);if(!["no","false"].includes(v))flags.push("Safety gate G"+n+": "+(["yes","true"].includes(v)?"positive":"not confirmed negative"));}
+ if(run.status==="safety_paused"||safety.has_flags===true||safety.stop_normal_recommendation_flow===true||safety.requires_urgent_support===true||safety.medical_review_required===true)flags.push("Existing assessment safety routing requires review.");
+ const age=num("PR1"),height=num("PR3"),weight=num("PR4"),goalWeight=num("GL5"),gender=norm(val("PR2")),goal=norm(val("GL1"));
+ const validBody=age!==null&&age>=18&&age<=100&&height!==null&&height>=120&&height<=230&&weight!==null&&weight>=35&&weight<=300&&["man","woman","male","female"].includes(gender);
+ const bmi=validBody?rnd(weight/(height/100)**2,1):null;
+ if(!validBody)flags.push("Missing or out-of-range adult energy equation inputs.");
+ if(bmi!==null&&(bmi<18.5||bmi>=40))flags.push("Body size requires individualized qualified review before automated targets.");
+ if(goalWeight!==null&&height&&goalWeight/(height/100)**2<18.5)flags.push("Target weight below BMI 18.5 requires review.");
+ const clinicalText=[str("GH4_MEDICAL"),str("NU11"),str("MP04A"),str("TR9")].join(" ");
+ if(/\b(pregnan\w*|postpartum|breastfeed\w*|diabet\w*|insulin|kidney|renal|dialysis|eating disorder|anorexia|bulimia|binge eating|bariatric|cancer|heart failure|fluid restrict\w*|medication)\b/i.test(clinicalText))flags.push("Medical/medication context requires qualified review.");
+ const apnea=norm(val("SL5"));if(apnea==="yes"||apnea==="not sure")flags.push("Possible sleep breathing symptoms: seek clinician assessment before escalating training or restriction.");
+ const allergy=norm(val("MP04"));if(allergy!=="none known")dataGaps.push("Food allergy / restriction status requires explicit review; automated menu held.");
+ if(!str("GH4_MEDICAL"))dataGaps.push("Detailed medical / medication context not yet supplied.");
+ const sleep=num("SL1"),strength=num("TR1"),steps=num("PR8"),moderate=num("GH5_MODERATE"),vigorous=num("GH6_VIGOROUS"),water=num("GH3_WATER");
+ const activity=moderate!==null&&vigorous!==null&&moderate>=0&&vigorous>=0&&moderate+vigorous<=10080?moderate+2*vigorous:null;
+ const fv=norm(val("NU3")),proteinMeals=num("NU5");
+ const domainScore=d=>{const a=scores.domain_scores?.[d];return a&&Number.isFinite(Number(a.display))?clip(Number(a.display),0,100):null;};
+ const scoreGap=d=>domainScore(d)===null?0:(100-domainScore(d))/5;
+ const add=(habit,title,points,reason,action,measure)=>priorities.push({habit,title,points:rnd(points,1),reason,action,measure});
+ add("Protect Your Bedtime","Protect sleep and recovery",(sleep===null?35:sleep<6?95:sleep<7?75:15)+scoreGap("B2"),sleep===null?"Sleep duration not documented.":"Reported sleep: "+sleep+" hours/night.", "Schedule consistent sleep opportunity, work toward age-appropriate 7–9 hours, review caffeine and evening routine.","Average sleep duration and restedness; medical review for persistent fatigue or breathing symptoms.");
+ add("Eat God-Created Food","Build a reliable meal structure",(fv.includes("<2")?80:fv.includes("2-3")?60:fv.includes("4 portions")?35:20)+(proteinMeals!==null&&proteinMeals<2?15:0)+scoreGap("B1"),"Fruit/veg: "+(str("NU3")||"not reported")+"; protein meals: "+(str("NU5")||"not reported")+"; meal barrier: "+(str("MP14")||str("EN7")||"clarify with coach")+".","Use the approved food list, regular meals, preplanned portions and the client's cooking schedule.","Meal plan adherence and actual produce, fibre and protein intake.");
+ add("Move Your Body","Meet movement and strength standards",(activity===null?40:activity<60?85:activity<150?65:15)+(strength===null?10:strength<2?20:0)+scoreGap("B3"),"Moderate-equivalent minutes: "+(activity===null?"unknown (cardio minutes do not establish intensity)":activity)+"; strength days/week: "+(strength??"unknown")+".","When safe, work toward 150–300 moderate-equivalent minutes weekly plus 2–3 resistance sessions. Start at a safe current capacity; use individualized progression.","Moderate-equivalent minutes, sessions completed, recovery and pain.");
+ add("Hydrate Your Temple","Build a steady hydration routine",(water===null?30:water<1?75:water<1.5?45:15),"Reported beverage water: "+(water===null?"unknown":water+" L/day")+". Total water from foods and drinks varies.","Drink regularly, adjust for heat, exertion and medical fluid restrictions; do not force a universal volume.","Drink routine and relevant clinical limits.");
+ add("Renew Your Mind","Remove consistency barriers",35+Math.max(scoreGap("S1"),scoreGap("S2"),scoreGap("S3"),scoreGap("S4"))+(str("EN7")?15:0),"Reported routine barrier: "+(str("EN7")||"not specified")+"; emotional pattern: "+(str("SS1")||"not specified")+".","Create one if–then action around the actual barrier; use a stable daily cue, plan the environment and restart at the next opportunity.","Frequency of chosen action and perceived ease; coach discussion, not a mental-health diagnosis.");
+ add("Morning with God","Anchor the day in faith",15+Math.max(scoreGap("P1"),scoreGap("P2"),scoreGap("P3"),scoreGap("P4")),"Preferred spiritual rhythm: "+(str("SS2")||"clarify with client")+".","Choose a client-led prayer and Scripture rhythm, with daylight when possible. Keep faith free from performance judgement.","Client reflection, if they choose to share.");
+ add("Intermittent Fasting","Choose a sustainable eating rhythm",norm(val("FA1"))==="no"?1:20+scoreGap("B1"),"Interest: "+(str("FA1")||"not established")+"; current timing: "+(str("NU2")||"unknown")+".","Regular nourishing meals are the default. Consider a modest overnight eating break only after medical suitability and client preference are established. Never automatically escalate fasting.","Hunger, energy, tolerability and nutritional adequacy.");
+ priorities.sort((a,b)=>b.points-a.points);
+ const hard=unique(flags);
+ let energy=null;
+ if(!hard.length){
+  let factor=1.4;
+  if(norm(val("PR7")).includes("mix")||(steps??0)>=5000||(strength??0)>=1)factor=1.5;
+  if(norm(val("PR7")).includes("standing")||(steps??0)>=8000||(activity??0)>=150)factor=1.6;
+  if(norm(val("PR7")).includes("demanding")||(steps??0)>=11000)factor=1.75;
+  const ree=rnd(10*weight+6.25*height-5*age+(["man","male"].includes(gender)?5:-161));
+  const tdee=rnd(ree*factor),loss=goal==="fat loss"||(goalWeight!==null&&goalWeight<weight-1),gain=goal==="strength/muscle gain"||(goalWeight!==null&&goalWeight>weight+1);
+  if((loss&&gain)||(loss&&bmi<25)||!Number.isFinite(tdee))hard.push("Goal or body-size context needs manual energy review.");
+  else{
+   const target=rnd(tdee*(loss?.88:gain?1.05:1)/25)*25;
+   const min=["man","male"].includes(gender)?1500:1200;
+   if(target*.95<min||target>3800)hard.push("Estimated calorie range outside automatic planning range; dietitian review required.");
+   else{
+    const referenceWeight=Math.min(weight,25*(height/100)**2);
+    energy={ree,tdee,factor,target,low:rnd(target*.95),high:rnd(target*1.05),proteinLow:rnd(referenceWeight*(gain||loss?1.4:1.2)),proteinHigh:rnd(referenceWeight*1.6),goal:loss?"fat loss":gain?"muscle gain":"maintenance / health",note:"Mifflin-St Jeor estimate; activity multiplier is a heuristic, not measured metabolism. Protein estimate uses capped reference weight. Coach review and observed trend required."};
+   }
+  }
+ }
+ if(hard.length){energy=null;priorities.unshift({habit:"Safety",title:"Qualified safety review",points:1000,reason:hard.join(" "),action:"Hold individual calorie, fasting and training prescriptions until reviewed.",measure:"Document suitability and individual restrictions."});}
+ const habits=priorities.filter(p=>p.habit!=="Safety");
+ const phases=["RESTORE","NOURISH","REBUILD","RENEW","OPTIMIZE","SUSTAIN"];
+ const milestones=[["Baseline + safety","Set the calendar, measurements and review the largest barrier."],["Protect the daily cue","Repeat the highest priority action at the same time and context."],["Remove friction","Prepare the environment and schedule the next two days."],["Month 1 review","Review adherence, symptoms, energy and progress before changing the load."],["Food structure","Confirm meal times and preferred meals; avoid extreme restriction."],["Shopping + preparation","Batch the approved ingredients; build an affordable fallback meal."],["Social meal strategy","Plan an if–then response for eating away from home."],["Month 2 review","Check portions, actual intake, hunger and training recovery."],["Training technique","Review movement quality, equipment and pain-free range with coach."],["Progressive resistance","Progress one variable only after recovery and technique are adequate."],["Aerobic consistency","Work toward the scientific activity standard from safe baseline."],["Recovery check","Hold or reduce load if pain, fatigue or sleep deteriorate."],["Midpoint reassessment","Compare trends and repeat selected KCA questions; agree next priorities."],["Thought renewal","Identify a recurring trigger and choose a wise alternative action."],["Stress plan","Schedule recovery and an if–then plan for high-pressure situations."],["Environment design","Align the household and work environment with the chosen habits."],["Month 4 review","Check habit ease, support and barriers; simplify where needed."],["Energy calibration","Use at least two weeks of reliable trend and adherence data, not one weigh-in."],["Nutrition variety","Review ingredient variety, nutrient gaps and preference fit."],["Training calibration","Review strength progress, technique and recovery before progression."],["Month 5 review","Compare outcomes to goals; avoid escalating multiple changes at once."],["Independent planning","Client builds next week's meal and movement schedule."],["Disruption rehearsal","Practice travel, social events and a demanding workday fallback."],["Maintenance transition","Review energy needs and body-weight or performance goals."],["Relapse prevention","Identify early warning signs, support and a return-to-routine plan."],["Final reassessment","Review outcomes, habit confidence, clinical referrals if relevant and next 90-day plan."]];
+ const weeks=milestones.map((m,j)=>{const month=j<4?0:j<8?1:j<13?2:j<17?3:j<21?4:5;const focus=habits[month===0?0:Math.min(month-1,2)]||habits[0];return {week:j+1,phase:phases[month],title:m[0],focus:focus?.habit||"Review",action:hard.length?"Safety review first. Only general planning and clinician-approved actions; no automatic exercise, calorie or fasting escalation.":m[1],personalAction:hard.length?"Resolve documented restrictions before progression.":focus?.action,measure:hard.length?"Clearance / coach review":focus?.measure};});
+ const standard={movement:"150–300 min moderate or 75–150 min vigorous/week; 2+ strength days (GodHealth 2–3). Older adults: appropriate balance/strength at least 3 days.",sleep:"Age-appropriate sleep; most adults 7+ h/night.",produce:"WHO >=400 g fruit and vegetables/day; GodHealth goal 300 g each when suitable.",fibre:"WHO >=25 g/day (increase gradually).",salt:"WHO <5 g salt/day (2 g sodium).",saturated:"WHO <10% energy saturated fat, <1% trans fat.",sugar:"WHO <10% energy free sugars, preferably <5%; whole-fruit sugar is not free sugar.",fasting:"Optional, no automatic prolonged fasting or OMAD."};
+ const menu={status:"held",reason:"Coach must review actual allergy status, health suitability, food exclusions and confirm ingredients.",days:[],shopping:[],notes:["Nutrient amounts are estimated from USDA SR Legacy reference entries per 100 g edible portion, not branded food labels.","Micronutrient adequacy, iodine, vitamin D, B12, calcium, iron, omega-3 and cross-contact are NOT validated by this limited catalogue; dietitian review required before sharing.","No added salt or free sugar included; check actual cooking and packaging.","Amounts refer to cooked weights except oats (dry), fruit and nuts (raw), oil and tofu (as sold)."]};
+ const styles={ "mixed diet (meat, fish and plant foods)":"mixed",pescatarian:"fish",vegetarian:"vegetarian",vegan:"vegan","dairy-free":"dairyfree"};
+ const style=styles[norm(val("MP01"))],mealAnswer=norm(val("MP02")),mealCount=mealAnswer==="2"?2:mealAnswer==="3"?3:mealAnswer==="4 or more / smaller meals"?4:null;
+ if(!style)dataGaps.push("Preferred eating style not confirmed.");
+ if(!mealCount)dataGaps.push("Meal frequency needs coach confirmation; no default OMAD.");
+ const allow=new Set(Array.isArray(options?.approvedFoods)?options.approvedFoods:[]);
+ const allowedTag=f=>style==="mixed"||style==="fish"&&f.tag!=="meat"||style==="vegetarian"&&!["meat","fish"].includes(f.tag)||style==="vegan"&&!["meat","fish","egg","milk"].includes(f.tag)||style==="dairyfree"&&f.tag!=="milk";
+ const likes=["MP05","MP06","MP07","MP08","MP09"].flatMap(k=>Array.isArray(val(k))?val(k):[]);
+ const allowed=foods.filter(f=>allow.has(f.id)&&allowedTag(f));
+ const totals=items=>{const r={kcal:0,p:0,c:0,f:0,fibre:0,sat:0,sodium:0,produce:0,fruit:0,veg:0};for(const x of items){for(const k of ["kcal","p","c","f","fibre","sat","sodium"])r[k]+=x.food[k]*x.g/100;if(x.food.group==="fruit"||x.food.group==="veg"){r.produce+=x.g;r[x.food.group]+=x.g;}}return r;};
+ const penalty=t=>{const E=energy.target;return ((t.kcal-E)/E*100)**2+(Math.max(0,energy.proteinLow-t.p)*.9)**2+(Math.max(0,t.p-energy.proteinHigh-12)*.35)**2+(Math.max(0,25-t.fibre)*2)**2+(Math.max(0,400-t.produce)*.12)**2+(Math.max(0,200-t.fruit)*.05)**2+(Math.max(0,200-t.veg)*.05)**2+(Math.max(0,t.sat*9/t.kcal*100-9)*5)**2+(Math.max(0,t.f*9/t.kcal*100-35)*2)**2+(Math.max(0,20-t.f*9/t.kcal*100)*2)**2+(Math.max(0,t.sodium-1900)/30)**2;};
+ const pick=(group,n,filter=()=>true)=>{const xs=allowed.filter(f=>f.group===group&&filter(f)).sort((a,b)=>Number(likes.includes(b.pref))-Number(likes.includes(a.pref))||a.id.localeCompare(b.id));return xs.length?xs[(n%xs.length+xs.length)%xs.length]:null;};
+ if(hard.length)menu.reason="Safety review required: "+hard.join(" ");
+ else if(allergy!=="none known")menu.reason="Allergies, intolerances or medical restrictions present/unknown. No automatic menu; qualified individualized review required.";
+ else if(!style||!mealCount)menu.reason="Diet style and 2–4 meal preference must be documented. OMAD is not automatically generated.";
+ else if(options?.foodReviewConfirmed!==true)menu.reason="Select and explicitly confirm tolerated foods after checking preferences, medical history and all allergy / cross-contact details.";
+ else if(!str("GH4_MEDICAL"))menu.reason="Medical conditions, medication and supplement details must be recorded (write 'none' if none).";
+ else if(energy&&["protein","starch","fruit","veg","fat"].every(g=>allowed.some(f=>f.group===g))){
+  for(let day=0;day<7;day++){
+   const items=[];function addFood(food,meal,g){if(food)items.push({food,meal,g:clip(g,food.min,food.max)});}
+   for(let meal=0;meal<mealCount;meal++){
+    const breakfast=meal===0&&mealCount>=3;
+    const protein=pick("protein",day+meal,f=>breakfast?["egg","milk","soy","plant"].includes(f.tag):true)||pick("protein",day+meal);
+    const starch=pick("starch",day+meal,f=>breakfast?f.id==="oats":f.id!=="oats")||pick("starch",day+meal);
+    addFood(protein,meal,breakfast?150:140);addFood(starch,meal,starch?.id==="oats"?60:170);
+    if(!breakfast)addFood(pick("veg",day+meal),meal,150);
+    if(breakfast||mealCount===2||meal===mealCount-1)addFood(pick("fruit",day+meal),meal,150);
+    addFood(pick("fat",day+meal,f=>breakfast?f.id!=="olive":f.id==="olive")||pick("fat",day+meal),meal,breakfast?15:10);
+   }
+   for(let iter=0;iter<500;iter++){let best=penalty(totals(items)),change=null;for(let j=0;j<items.length;j++){const x=items[j],old=x.g;for(const delta of [-10,-5,5,10]){const next=old+delta;if(next<x.food.min||next>x.food.max)continue;x.g=next;const p=penalty(totals(items));if(p<best-1e-8){best=p;change=[j,next];}}x.g=old;}if(!change)break;items[change[0]].g=change[1];}
+   const t=totals(items);
+   const pass=t.kcal>=energy.low&&t.kcal<=energy.high&&t.p>=energy.proteinLow&&t.fibre>=25&&t.produce>=400&&t.sat*9/t.kcal<.1&&t.sodium<2000&&t.f*9/t.kcal>=.2&&t.f*9/t.kcal<=.35;
+   const meals=Array.from({length:mealCount},(_,m)=>{const entries=items.filter(x=>x.meal===m),ts=totals(entries);return {name:"Meal "+(m+1)+" — "+entries[0].food.name+" with "+entries[1].food.name,ingredients:entries.map(x=>({food:x.food.name,grams:x.g,fdc:x.food.fdc,id:x.food.id})),kcal:rnd(ts.kcal),protein:rnd(ts.p,1),carbs:rnd(ts.c,1),fat:rnd(ts.f,1),prep:"Cook or reheat cooked components safely; weigh edible portions in the listed state. Serve fruit separately if desired. Use only confirmed tolerated seasonings."};});
+   menu.days.push({day:day+1,meals,totals:Object.fromEntries(Object.entries(t).map(([k,v])=>[k,rnd(v,1)])),passed:pass});
+  }
+  if(menu.days.every(d=>d.passed)){
+   menu.status="draft_passed_macro_checks";menu.reason="Seven-day draft meets configured calorie, minimum protein, fibre, produce, saturated fat, sodium and total fat checks; not clinically approved.";
+   const shopping=new Map();for(const d of menu.days)for(const m of d.meals)for(const x of m.ingredients){const p=shopping.get(x.id)||{food:x.food,grams:0,fdc:x.fdc};p.grams+=x.grams;shopping.set(x.id,p);}menu.shopping=[...shopping.values()];
+  }else{menu.status="held";menu.reason="Approved foods/portion limits could not meet every daily macro and health-standard constraint. No automatic menu is released; expand the safe catalogue or ask a dietitian.";menu.days=[];}
+ }else if(energy)menu.reason="Choose approved options in all five food groups: protein, starch, fruit, vegetables and fats.";
+ const p=options?.progress||{}, numeric=v=>v!==null&&v!==""&&v!==undefined&&Number.isFinite(Number(v))?Number(v):null;
+ const prev=numeric(p.previousAvgKg),recent=numeric(p.recentAvgKg),adherence=numeric(p.adherence),sleepNow=numeric(p.sleepHours),days=numeric(p.days),weighins=numeric(p.weighins),recovery=norm(p.recovery);
+ let adaptation="No automatic adjustment: collect at least 14 days of reliable data, at least 8 morning weights if weight is a relevant goal, adherence, sleep and recovery.";
+ if(hard.length)adaptation="Medical safety hold: no automatic change to calories, training or fasting.";
+ else if(days>=14&&weighins>=8&&prev>0&&recent>0&&adherence!==null&&adherence>=0&&adherence<=100&&sleepNow>0&&sleepNow<=24&&["good","poor"].includes(recovery)){
+  const delta=rnd((recent-prev)/prev*100,2);
+  if(adherence<80||sleepNow<7||recovery==="poor")adaptation="Hold calorie/training escalation. Review the adherence, sleep or recovery barrier before changing targets.";
+  else if(Math.abs(delta)>1)adaptation="Large week-to-week weight change ("+delta+"%): check measurement quality, hydration, symptoms and adequacy; coach review required, not an automatic adjustment.";
+  else if(energy?.goal==="fat loss"&&delta>=-.1)adaptation="Trend is not moving toward fat loss despite reported consistency. Review tracking quality, cycle/fluid variation, actual portions and activity; coach may consider a small adjustment after verification.";
+  else adaptation="Trend change "+delta+"%: review against the client's goal and performance. Maintain the plan if progress, energy and recovery are acceptable.";
+ }
+ return {version:"GodHealth Transformation Engine V4.0",status:"coach_review_draft",clientName:detail?.client?.name||"GodHealth client",runId:run.id||null,goal:str("GL1")||"Not recorded",why:str("GL4")||"Clarify with client",context:{schedule:str("PR9"),barrier:str("EN7"),budget:str("NU13"),cooking:str("MP11"),equipment:str("TR6"),trainingDays:num("TR4"),trainingTime:str("TR5"),eatingTimes:str("MP03"),diet:str("MP01"),household:str("EN1"),travel:str("MP13"),favoriteFoods:likes.join(", "),dislikes:str("MP10"),allergy:str("MP04"),medical:str("GH4_MEDICAL"),mealCount:mealCount??null},flags:hard,dataGaps,energy,priorities:priorities.map(({points,...x})=>x),habits,standards:standard,weeks,menu,adaptation,training:hard.length?"Held pending qualified review.":"GodHealth standard: 150–300 moderate-equivalent min/week, 2–3 strength days for major muscle groups, progressive bone-loading and balance as appropriate. Coach sets exercise selection, technique and individualized progression around stated equipment, time, pain and recovery.",sources:["WHO Physical Activity: https://www.who.int/europe/news-room/fact-sheets/item/physical-activity","WHO Healthy Diet: https://www.who.int/news-room/fact-sheets/detail/healthy-diet","CDC Sleep: https://www.cdc.gov/sleep/about/","CDC Healthy Weight: https://www.cdc.gov/healthy-weight-growth/losing-weight/","Habit formation review: https://pubmed.ncbi.nlm.nih.gov/39685110/","Time-restricted eating RCT: https://pubmed.ncbi.nlm.nih.gov/35443107/","USDA FoodData Central SR Legacy: https://fdc.nal.usda.gov/ (individual FDC IDs shown; values checked against Batchbase USDA mirror)"],scripture:["Morning with God — Matthew 6:33","Hydrate Your Temple — 1 Corinthians 10:31","Intermittent Fasting — Matthew 6:16–18 (optional, suitable only)","Eat God-Created Food — Genesis 1:29; Genesis 9:3","Move Your Body — 1 Corinthians 6:19–20","Protect Your Bedtime — Psalm 4:8","Renew Your Mind — Romans 12:2"]};
+}
