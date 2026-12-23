@@ -342,7 +342,7 @@ export function buildGHPlan(detail,options,foods) {
  const likes=["MP05","MP06","MP07","MP08","MP09"].flatMap(k=>Array.isArray(val(k))?val(k):[]);
  const allowed=foods.filter(f=>allow.has(f.id)&&allowedTag(f));
  const totals=items=>{const r={kcal:0,p:0,c:0,f:0,fibre:0,sat:0,sodium:0,produce:0,fruit:0,veg:0};for(const x of items){for(const k of ["kcal","p","c","f","fibre","sat","sodium"])r[k]+=x.food[k]*x.g/100;if(x.food.group==="fruit"||x.food.group==="veg"){r.produce+=x.g;r[x.food.group]+=x.g;}}return r;};
- const penalty=t=>{const E=energy.target;return ((t.kcal-E)/E*100)**2+(Math.max(0,energy.proteinLow-t.p)*.9)**2+(Math.max(0,t.p-energy.proteinHigh-12)*.35)**2+(Math.max(0,25-t.fibre)*2)**2+(Math.max(0,400-t.produce)*.12)**2+(Math.max(0,200-t.fruit)*.05)**2+(Math.max(0,200-t.veg)*.05)**2+(Math.max(0,t.sat*9/t.kcal*100-9)*5)**2+(Math.max(0,t.f*9/t.kcal*100-35)*2)**2+(Math.max(0,20-t.f*9/t.kcal*100)*2)**2+(Math.max(0,t.sodium-1900)/30)**2;};
+ const penalty=t=>{const E=energy.target;return ((t.kcal-E)/E*100)**2+(Math.max(0,energy.proteinLow+2-t.p)*3)**2+(Math.max(0,t.p-energy.proteinHigh-12)*.35)**2+(Math.max(0,27-t.fibre)*4)**2+(Math.max(0,t.fibre-45)*.55)**2+(Math.max(0,420-t.produce)*.3)**2+(Math.max(0,200-t.fruit)*.05)**2+(Math.max(0,200-t.veg)*.05)**2+(Math.max(0,t.sat*9/t.kcal*100-9)*5)**2+(Math.max(0,t.f*9/t.kcal*100-33)*5)**2+(Math.max(0,22-t.f*9/t.kcal*100)*5)**2+(Math.max(0,t.sodium-1900)/30)**2;};
  const pick=(group,n,filter=()=>true)=>{const xs=allowed.filter(f=>f.group===group&&filter(f)).sort((a,b)=>Number(likes.includes(b.pref))-Number(likes.includes(a.pref))||a.id.localeCompare(b.id));return xs.length?xs[(n%xs.length+xs.length)%xs.length]:null;};
  if(hard.length)menu.reason="Safety review required: "+hard.join(" ");
  else if(allergy!=="none known")menu.reason="Allergies, intolerances or medical restrictions present/unknown. No automatic menu; qualified individualized review required.";
@@ -351,11 +351,13 @@ export function buildGHPlan(detail,options,foods) {
  else if(!str("GH4_MEDICAL"))menu.reason="Medical conditions, medication and supplement details must be recorded (write 'none' if none).";
  else if(energy&&["protein","starch","fruit","veg","fat"].every(g=>allowed.some(f=>f.group===g))){
   for(let day=0;day<7;day++){
+   let bestDay=null,bestCost=Infinity;
+   for(let attempt=0;attempt<24;attempt++){
    const items=[];function addFood(food,meal,g){if(food)items.push({food,meal,g:clip(g,food.min,food.max)});}
    for(let meal=0;meal<mealCount;meal++){
     const breakfast=meal===0&&mealCount>=3;
-    const protein=pick("protein",day+meal,f=>breakfast?["egg","milk","soy","plant"].includes(f.tag):true)||pick("protein",day+meal);
-    const starch=pick("starch",day+meal,f=>breakfast?f.id==="oats":f.id!=="oats")||pick("starch",day+meal);
+    const protein=pick("protein",day+meal+attempt*(meal+1),f=>attempt%4===0?f.p>=12&&(breakfast?["egg","milk","soy","plant"].includes(f.tag):true):breakfast?["egg","milk","soy","plant"].includes(f.tag):attempt%3===0?f.p>=12:true)||pick("protein",day+meal+attempt);
+    const starch=pick("starch",day+meal+Math.floor(attempt/3),f=>breakfast?f.id==="oats":f.id!=="oats")||pick("starch",day+meal);
     addFood(protein,meal,breakfast?150:140);addFood(starch,meal,starch?.id==="oats"?60:170);
     if(!breakfast)addFood(pick("veg",day+meal),meal,150);
     if(breakfast||mealCount===2||meal===mealCount-1)addFood(pick("fruit",day+meal),meal,150);
@@ -363,11 +365,14 @@ export function buildGHPlan(detail,options,foods) {
    }
    for(let iter=0;iter<500;iter++){let best=penalty(totals(items)),change=null;for(let j=0;j<items.length;j++){const x=items[j],old=x.g;for(const delta of [-10,-5,5,10]){const next=old+delta;if(next<x.food.min||next>x.food.max)continue;x.g=next;const p=penalty(totals(items));if(p<best-1e-8){best=p;change=[j,next];}}x.g=old;}if(!change)break;items[change[0]].g=change[1];}
    const t=totals(items);
-   const pass=t.kcal>=energy.low&&t.kcal<=energy.high&&t.p>=energy.proteinLow&&t.fibre>=25&&t.produce>=400&&t.sat*9/t.kcal<.1&&t.sodium<2000&&t.f*9/t.kcal>=.2&&t.f*9/t.kcal<=.35;
+   const pass=t.kcal>=energy.low&&t.kcal<=energy.high&&t.p>=energy.proteinLow&&t.p<=energy.proteinHigh+15&&t.fibre>=25&&t.fibre<=55&&t.produce>=400&&t.sat*9/t.kcal<.1&&t.sodium<2000&&t.f*9/t.kcal>=.2&&t.f*9/t.kcal<=.35;
    const meals=Array.from({length:mealCount},(_,m)=>{const entries=items.filter(x=>x.meal===m),ts=totals(entries);return {name:"Meal "+(m+1)+" — "+entries[0].food.name+" with "+entries[1].food.name,ingredients:entries.map(x=>({food:x.food.name,grams:x.g,fdc:x.food.fdc,id:x.food.id})),kcal:rnd(ts.kcal),protein:rnd(ts.p,1),carbs:rnd(ts.c,1),fat:rnd(ts.f,1),prep:"Cook or reheat cooked components safely; weigh edible portions in the listed state. Serve fruit separately if desired. Use only confirmed tolerated seasonings."};});
-   menu.days.push({day:day+1,meals,totals:Object.fromEntries(Object.entries(t).map(([k,v])=>[k,rnd(v,1)])),passed:pass});
+   const candidate={day:day+1,meals,totals:Object.fromEntries(Object.entries(t).map(([k,v])=>[k,rnd(v,1)])),passed:pass};
+   if(pass){const repeated=menu.days.some(d=>JSON.stringify(d.meals.map(m=>m.ingredients.map(x=>x.id)))===JSON.stringify(meals.map(m=>m.ingredients.map(x=>x.id))));const cost=penalty(t)+(repeated?30:0);if(cost<bestCost){bestCost=cost;bestDay=candidate;}if(!repeated&&cost<3)break;}
+   }
+   if(bestDay)menu.days.push(bestDay);else{menu.days=[];break;}
   }
-  if(menu.days.every(d=>d.passed)){
+  if(menu.days.length===7&&menu.days.every(d=>d.passed)){
    menu.status="draft_passed_macro_checks";menu.reason="Seven-day draft meets configured calorie, minimum protein, fibre, produce, saturated fat, sodium and total fat checks; not clinically approved.";
    const shopping=new Map();for(const d of menu.days)for(const m of d.meals)for(const x of m.ingredients){const p=shopping.get(x.id)||{food:x.food,grams:0,fdc:x.fdc};p.grams+=x.grams;shopping.set(x.id,p);}menu.shopping=[...shopping.values()];
   }else{menu.status="held";menu.reason="Approved foods/portion limits could not meet every daily macro and health-standard constraint. No automatic menu is released; expand the safe catalogue or ask a dietitian.";menu.days=[];}
