@@ -124,6 +124,25 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
         </div>
       </div>
 
+      <section class="card card-pad hidden" id="ghClientManager" style="margin-bottom:22px" aria-label="Client management">
+        <p class="eyebrow">Client Management</p>
+        <h3 style="margin-top:8px">Manage client access</h3>
+        <p class="muted" style="margin-top:10px">Pause or remove a client from the active list without deleting their account, assessments or coaching history. Archived clients can be restored. Historical reports remain available below.</p>
+        <div class="btn-row" style="align-items:end;flex-wrap:wrap;margin-top:16px">
+          <div class="form-field" style="flex:1;min-width:180px">
+            <label for="ghClientSearch">Search by email</label>
+            <input id="ghClientSearch" class="input" type="search" placeholder="Search clients..." autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="ghClientFilter">Show</label>
+            <select id="ghClientFilter" class="input"><option value="current">Current clients</option><option value="archived">Archived clients</option><option value="all">All clients</option></select>
+          </div>
+          <button type="button" class="btn btn-outline" id="ghClientRefresh">Refresh clients</button>
+        </div>
+        <p id="ghClientMessage" class="small" role="status" aria-live="polite" style="margin-top:12px"></p>
+        <div id="ghClientRows" style="display:grid;gap:12px;margin-top:12px"></div>
+      </section>
+
       <div class="grid g4" id="statsGrid" style="margin-bottom:22px"></div>
       <section class="detail-stack" id="executionOverviewMount" style="margin-bottom:22px"></section>
       <section class="detail-stack" id="executionDetailMount" style="margin-bottom:22px"></section>
@@ -784,6 +803,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   }
 
   async function loadRuns(){
+    void loadGhClients();
     document.body.classList.add("loading");
     const { data, error } = await state.supabase.rpc("kca_coach_dashboard_runs");
     document.body.classList.remove("loading");
@@ -1282,6 +1302,55 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     }
   }
 
+function renderGhClients(){
+ const root=$("ghClientRows"); root.replaceChildren();
+ const term=$("ghClientSearch").value.trim().toLowerCase(),filter=$("ghClientFilter").value;
+ const all=state.ghClients||[];
+ const visible=all.filter(c=>(!term||String(c.email||"").toLowerCase().includes(term))&&(filter==="all"||(filter==="archived"?c.status==="archived":c.status!=="archived")));
+ if(!visible.length){const p=document.createElement("p");p.className="muted";p.textContent="No matching clients.";root.append(p);return;}
+ for(const c of visible){
+   const row=document.createElement("div");row.className="card card-pad";row.style.padding="16px";
+   const name=document.createElement("strong");name.textContent=c.email||"Client";name.style.overflowWrap="anywhere";
+   const meta=document.createElement("p");meta.className="small";meta.textContent=String(c.status||"inactive").toUpperCase()+" · "+Number(c.assessment_count||0)+" saved assessment(s)";
+   const actions=document.createElement("div");actions.className="btn-row";actions.style.marginTop="12px";actions.style.flexWrap="wrap";
+   const add=(label,action)=>{const b=document.createElement("button");b.type="button";b.className="btn btn-outline";b.textContent=label;b.disabled=Boolean(state.ghClientBusy);b.addEventListener("click",()=>manageGhClient(c,action));actions.append(b);};
+   if(c.status==="archived"){add("Restore client","restore");}
+   else if(c.status==="paused"){add("Restore access","restore");add("Remove / archive","archive");}
+   else {if(c.status==="active")add("Pause access","pause");add("Remove / archive","archive");}
+   row.append(name,meta,actions);root.append(row);
+ }
+}
+
+async function loadGhClients(){
+ const panel=$("ghClientManager"),msg=$("ghClientMessage"),sessionId=state.session?.user?.id;
+ if(!sessionId||!state.isCoach){state.ghClients=[];$("ghClientRows").replaceChildren();panel.classList.add("hidden");return;}
+ const request=(state.ghClientRequest||0)+1;state.ghClientRequest=request;
+ try{
+   const {data,error}=await state.supabase.rpc("gh_coach_list_clients");
+   if(state.session?.user?.id!==sessionId||state.ghClientRequest!==request)return;
+   if(error){state.ghClients=[];$("ghClientRows").replaceChildren();if(error.code==="42501"){panel.classList.add("hidden");return;}panel.classList.remove("hidden");msg.textContent="Client list unavailable. Existing reports are unaffected. Try refreshing.";return;}
+   state.ghClients=Array.isArray(data)?data:[];panel.classList.remove("hidden");
+   msg.textContent=state.ghClients.filter(c=>c.status!=="archived").length+" current · "+state.ghClients.filter(c=>c.status==="archived").length+" archived";
+   renderGhClients();
+ }catch(_err){if(state.session?.user?.id===sessionId&&state.ghClientRequest===request){msg.textContent="Unable to load clients. Please refresh.";panel.classList.remove("hidden");}}
+}
+
+async function manageGhClient(client,action){
+ if(state.ghClientBusy||!state.session?.user?.id)return;
+ const sessionId=state.session.user.id;
+ const prompts={pause:"Pause assessment access for ",archive:"Remove from current clients and archive ",restore:"Restore the previously saved access state for "};
+ if(!prompts[action]||!window.confirm(prompts[action]+client.email+"?\n\nNo account, assessment or coaching data will be deleted."))return;
+ state.ghClientBusy=true;renderGhClients();$("ghClientMessage").textContent="Updating access...";
+ try{
+   const {data,error}=await state.supabase.rpc("gh_coach_manage_client",{p_user:client.user_id,p_action:action});
+   if(state.session?.user?.id!==sessionId)return;
+   if(error||!data?.ok)throw new Error(error?.message||"Update not confirmed");
+   await loadGhClients();
+   if(state.session?.user?.id===sessionId)$("ghClientMessage").textContent="Access updated. All historical data retained.";
+ }catch(err){if(state.session?.user?.id===sessionId)$("ghClientMessage").textContent="Could not confirm change: "+String(err.message||"Refresh and try again.");}
+ finally{state.ghClientBusy=false;if(state.session?.user?.id===sessionId)renderGhClients();}
+}
+
   async function grantClientAccess(event){
     event.preventDefault();
     const form = event.currentTarget;
@@ -1431,6 +1500,9 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     $("refreshAccessBtn").addEventListener("click", checkCoachAccess);
     $("refreshBtn").addEventListener("click", loadRuns);
     $("clientAccessForm").addEventListener("submit", grantClientAccess);
+    $("ghClientSearch").addEventListener("input",renderGhClients);
+    $("ghClientFilter").addEventListener("change",renderGhClients);
+    $("ghClientRefresh").addEventListener("click",loadGhClients);
     $("executionOverviewMount").addEventListener("click", event => {
       const button = event.target.closest("[data-execution-client]");
       if(!button) return;
@@ -1464,6 +1536,9 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       await state.supabase.auth.signOut();
       state.session = null;
       state.isCoach = false;
+      state.ghClients=[];
+      $("ghClientRows").replaceChildren();
+      $("ghClientManager").classList.add("hidden");
       show("authSection");
     }));
   }
