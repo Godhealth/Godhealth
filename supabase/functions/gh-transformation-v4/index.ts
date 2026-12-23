@@ -68,7 +68,7 @@ async function makePdf(plan:any,report:string){
   const lines=wrap(v,font,size,R-M);const leading=size*1.43;
   for(const ln of lines){ensure(leading);draw(ln,M,y,size,font,color);y-=leading;}y-=5;
  }
- function h(v:unknown){ensure(60);y-=8;draw(safeText(v,90),M,y,17,fonts.serif,navy);y-=24;}
+ function h(v:unknown){const lines=wrap(safeText(v,180),fonts.serif,17,R-M);ensure(lines.length*23+32);y-=8;for(const ln of lines){draw(ln,M,y,17,fonts.serif,navy);y-=23;}y-=4;}
  function block(label:string,body:unknown){ensure(46);draw(label.toUpperCase(),M,y,9,fonts.bold,gold);y-=17;text(body);}
  function rule(){ensure(14);page.drawLine({start:{x:M,y},end:{x:R,y},thickness:.6,color:line});y-=15;}
  page=pdf.addPage([W,H]);page.drawRectangle({x:0,y:0,width:W,height:H,color:navy});
