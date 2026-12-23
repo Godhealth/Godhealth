@@ -1101,7 +1101,11 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     return error.message || "";
   }
 
+  function isV4Result(payload){
+    return payload?.intake?.consent?.explicit_safety_v4===true || (payload===state.runResult && state.consent?.explicit_safety_v4===true);
+  }
   function renderTwelveWeekPlanDownload(payload){
+    if(isV4Result(payload))return `<div class="card card-pad success" style="margin-top:24px"><p class="eyebrow">Personal Six-Month Transformation</p><h3>Your 26-week plan is being prepared.</h3><p class="muted">Your GodHealth coach will review your personalized lifestyle, training and nutrition recommendations before sharing your plan.</p></div>`;
     const runId = runIdFromPayload(payload);
     return `<div class="card card-pad success" style="margin-top:24px">
       <p class="eyebrow">Personal 12-Week Plan</p>
@@ -1117,7 +1121,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   function renderResultFromServer(payload){
     const snapshot = getSnapshot(payload);
     const safety = payload && (payload.safety_route || (payload.run && payload.run.safety_flags)) || {};
-    const approvedPlan = normalizeApprovedPlan(payload);
+    const approvedPlan = isV4Result(payload) ? null : normalizeApprovedPlan(payload);
     if(safety.stop_normal_recommendation_flow){
       $("resultMount").innerHTML = `<div class="card card-pad alert"><p class="eyebrow">Safety first</p><h2>Pause the normal assessment path.</h2><p class="lead" style="margin-top:14px">Based on your safety answer, this is not the right moment for normal coaching recommendations. Please seek appropriate urgent, local or professional support before continuing.</p></div>`;
       return;
