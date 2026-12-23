@@ -1104,8 +1104,66 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   function isV4Result(payload){
     return payload?.intake?.consent?.explicit_safety_v4===true || (payload===state.runResult && state.consent?.explicit_safety_v4===true);
   }
+  function renderV4ClientReports(payload){
+    const runId=runIdFromPayload(payload);
+    return `<section class="card card-pad success" id="ghV4ClientReports" data-run-id="${escapeHtml(runId)}" style="margin-top:24px">
+      <p class="eyebrow">Personal Six-Month Transformation</p><h3 style="margin-top:8px">Your personal reports</h3>
+      <p class="muted" style="margin-top:10px">Your GodHealth coach reviews your 26-week lifestyle, training and nutrition recommendations before releasing them here. Only approved reports are available to download.</p>
+      <p class="small" role="status" aria-live="polite" id="ghV4ClientReportMessage" style="margin-top:14px">Checking your private reports...</p>
+      <div id="ghV4ClientReportList" style="display:grid;gap:12px;margin-top:12px"></div>
+      <button class="btn btn-outline" type="button" id="ghV4ClientRefresh" style="margin-top:14px">Refresh my reports</button>
+    </section>`;
+  }
+  function bindV4ClientReports(){
+    const root=$("ghV4ClientReports");if(!root)return;
+    const runId=normalizeRunId(root.dataset.runId),msg=$("ghV4ClientReportMessage"),list=$("ghV4ClientReportList"),refresh=$("ghV4ClientRefresh");
+    const names={summary:"Kingdom Capacity Report",lifestyle:"6-Month Lifestyle Transformation Plan",nutrition:"Personalized Biblical Nutrition Plan"};
+    let busy=false;
+    const same=()=>document.getElementById("ghV4ClientReports")===root&&Boolean(state.session?.user?.id);
+    function disable(on){refresh.disabled=on;list.querySelectorAll("button").forEach(b=>b.disabled=on);}
+    async function request(kind=null){
+      if(!runId)throw Error("Assessment reference missing. Reopen your assessment.");
+      const session=await ensureSession();if(!session)throw Error("Please sign in again.");
+      const {data,error}=await state.supabase.rpc("gh_v4_client_reports",{p_run:runId,p_kind:kind});
+      if(error)throw Error("Report access unavailable. Refresh or contact GodHealth.");
+      return data;
+    }
+    async function load(){
+      if(busy||!same())return;busy=true;disable(true);msg.textContent="Checking approved reports...";
+      try{
+        const data=await request();if(!same())return;
+        if(!Array.isArray(data))throw Error("Report status unavailable.");
+        list.replaceChildren();
+        const available=new Map(data.map(r=>[r.kind,r]));
+        for(const [kind,name] of Object.entries(names)){
+          const row=document.createElement("div");row.className="cream-card card-pad";row.style.padding="16px";
+          const title=document.createElement("strong");title.textContent=name;row.append(title);
+          const status=document.createElement("p");status.className="small";status.style.marginTop="6px";
+          if(available.has(kind)){
+            status.textContent="Available — reviewed "+new Date(available.get(kind).approved_at).toLocaleDateString();
+            const btn=document.createElement("button");btn.type="button";btn.className="btn btn-gold";btn.style.marginTop="10px";btn.textContent="Download PDF";btn.addEventListener("click",()=>download(kind));row.append(status,btn);
+          }else{status.textContent="Awaiting coach review";row.append(status);}
+          list.append(row);
+        }
+        msg.textContent=available.size?available.size+" approved report(s) available.":"Your assessment is saved. Your coach will release reviewed reports here.";
+      }catch(err){if(same()){list.replaceChildren();msg.textContent=String(err.message||"Unable to check reports.");}}
+      finally{busy=false;if(same())disable(false);}
+    }
+    async function download(kind){
+      if(busy||!same())return;busy=true;disable(true);msg.textContent="Opening your private report...";
+      try{
+        const data=await request(kind);if(!same())return;
+        if(!data?.ok||typeof data.pdf_base64!=="string"||!data.pdf_base64.startsWith("JVBERi0"))throw Error("Report unavailable.");
+        const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+        const a=document.createElement("a");a.href=url;a.download=data.filename||"GodHealth-approved-report.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
+        msg.textContent="Your approved PDF is ready.";
+      }catch(err){if(same())msg.textContent=String(err.message||"Unable to open report.");}
+      finally{busy=false;if(same())disable(false);}
+    }
+    refresh.addEventListener("click",load);void load();
+  }
   function renderTwelveWeekPlanDownload(payload){
-    if(isV4Result(payload))return `<div class="card card-pad success" style="margin-top:24px"><p class="eyebrow">Personal Six-Month Transformation</p><h3>Your 26-week plan is being prepared.</h3><p class="muted">Your GodHealth coach will review your personalized lifestyle, training and nutrition recommendations before sharing your plan.</p></div>`;
+    if(isV4Result(payload))return renderV4ClientReports(payload);
     const runId = runIdFromPayload(payload);
     return `<div class="card card-pad success" style="margin-top:24px">
       <p class="eyebrow">Personal 12-Week Plan</p>
@@ -1157,11 +1215,12 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
         <a class="btn btn-outline" href="/client/">Open My GodHealth App →</a>
       </div>
       <div style="margin-top:24px"><h3>Domain scores</h3><div class="score-bars" style="margin-top:14px">${domains.map(d => scoreBar(`${d.domain_code} · ${d.domain_name || d.name}`, d.display)).join("")}</div></div>
-      ${approvedPlan ? renderApprovedPlan(approvedPlan) : `<div class="card card-pad locked" style="margin-top:24px"><p class="eyebrow">Coach report</p><h3 style="margin-top:8px">Your coach review is not published yet.</h3><p class="muted" style="margin-top:10px">Your GodHealth coach can now review your complete report and discuss the most important next steps with you.</p></div>`}
+      ${isV4Result(payload)?"":approvedPlan ? renderApprovedPlan(approvedPlan) : `<div class="card card-pad locked" style="margin-top:24px"><p class="eyebrow">Coach report</p><h3 style="margin-top:8px">Your coach review is not published yet.</h3><p class="muted" style="margin-top:10px">Your GodHealth coach can now review your complete report and discuss the most important next steps with you.</p></div>`}
     </div>`;
     requestAnimationFrame(() => document.querySelectorAll(".bar-fill").forEach(fill => fill.style.width = fill.dataset.width + "%"));
     const planButton = $("downloadTwelveWeekPlanBtn");
     if(planButton) planButton.addEventListener("click", downloadTwelveWeekPlan);
+    bindV4ClientReports();
   }
 
   async function downloadTwelveWeekPlan(event){
