@@ -139,6 +139,23 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
 
       <div class="grid g4" id="statsGrid" style="margin-bottom:22px"></div>
 
+      <section id="ghAssessmentControls" class="card card-pad hidden" style="margin-bottom:22px" aria-label="Assessment management">
+        <p class="eyebrow">Assessment Management</p>
+        <h3 style="margin-top:8px">Manage assessments &amp; reports</h3>
+        <p class="muted" style="margin-top:10px">Remove an individual assessment and its report from the active overview by archiving it. Accounts, answers, scores and plans are retained. The client's portal is unchanged.</p>
+        <div class="btn-row" style="align-items:end;margin-top:14px">
+          <div class="form-field" style="min-width:180px">
+            <label for="ghAssessmentFilter">Show assessments</label>
+            <select class="input" id="ghAssessmentFilter"><option value="current">Current assessments</option><option value="archived">Archived assessments</option><option value="all">All assessments</option></select>
+          </div>
+          <div class="form-field" style="flex:1;min-width:180px">
+            <label for="ghAssessmentSearch">Search by name or email</label>
+            <input id="ghAssessmentSearch" type="search" class="input" placeholder="Search assessments..." autocomplete="off">
+          </div>
+        </div>
+        <p class="small" role="status" aria-live="polite" id="ghAssessmentMessage" style="margin-top:12px"></p>
+      </section>
+
       <div class="dash-layout">
         <aside class="run-list" id="runList" aria-label="Assessment runs"></aside>
         <section class="detail-stack" id="detailMount">
@@ -169,6 +186,11 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     isCoach:false,
     definition:null,
     runs:[],
+    allRuns:[],
+    canManageAssessments:false,
+    assessmentBusy:false,
+    assessmentRequest:0,
+    detailRequest:0,
     selectedRunId:null
   };
   const $ = id => document.getElementById(id);
@@ -431,14 +453,15 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   }
 
   function renderStats(){
-    const total = state.runs.length;
-    const submitted = state.runs.filter(run => run.status === "submitted" || run.status === "safety_paused").length;
-    const published = state.runs.filter(run => ["published","plan_approved","active","approved"].includes(run.status)).length;
-    const flagged = state.runs.filter(run => run.safety_flags && run.safety_flags.has_flags).length;
-    const completeScores = state.runs.map(run => getKci(run.score_snapshot)).filter(Boolean);
+    const currentRuns = state.allRuns.filter(run=>!run.archived);
+    const total = currentRuns.length;
+    const submitted = currentRuns.filter(run => run.status === "submitted" || run.status === "safety_paused").length;
+    const published = currentRuns.filter(run => ["published","plan_approved","active","approved"].includes(run.status)).length;
+    const flagged = currentRuns.filter(run => run.safety_flags && run.safety_flags.has_flags).length;
+    const completeScores = currentRuns.map(run => getKci(run.score_snapshot)).filter(Boolean);
     const average = completeScores.length ? Math.round(completeScores.reduce((sum,item) => sum + item, 0) / completeScores.length) : 0;
     $("statsGrid").innerHTML = [
-      ["Total Runs", total],
+      ["Current Assessments", total],
       ["Awaiting Review", submitted],
       ["Published", published],
       ["Average KCI", average ? average + "%" : "—"],
@@ -448,18 +471,18 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
 
   function renderRunList(){
     if(!state.runs.length){
-      $("runList").innerHTML = `<div class="empty">No submitted KCA assessments yet.</div>`;
+      $("runList").innerHTML = `<div class="empty">No assessments match this view.</div>`;
       return;
     }
     $("runList").innerHTML = state.runs.map(run => {
       const pillars = getPillars(run.score_snapshot);
       const gap = getPrimaryGap(run.score_snapshot);
-      const name = (run.context && (run.context.client_name || run.context.full_name || run.context.name)) || "Unknown participant";
+      const name = run.client_name || (run.context && (run.context.client_name || run.context.full_name || run.context.name)) || "Unknown participant";
       return `
         <button class="run-card ${run.id === state.selectedRunId ? "active" : ""}" type="button" data-run-id="${escapeHtml(run.id)}">
           <strong>${escapeHtml(name)}</strong>
           <p class="small" style="margin-top:5px">${escapeHtml(run.client_email || "No email available")}</p>
-          <div class="run-meta"><span>${dateLabel(run.submitted_at || run.created_at)}</span>${pillForStatus(run.status)}</div>
+          <div class="run-meta"><span>${dateLabel(run.submitted_at || run.created_at)}</span>${pillForStatus(run.status)} ${run.archived ? '<span class="pill warn">Archived</span>' : ""}</div>
           <div class="run-meta"><span>KCI ${getKci(run.score_snapshot) || "—"}%</span><span>B ${pct(pillars.BODY && pillars.BODY.display)} · S ${pct(pillars.SOUL && pillars.SOUL.display)} · Sp ${pct(pillars.SPIRIT && pillars.SPIRIT.display)}</span></div>
           <p class="small" style="margin-top:8px">Gap: ${escapeHtml(gap ? `${gap.domain_code} · ${gap.domain_name || gap.name}` : "Not calculated")}</p>
         </button>
@@ -753,19 +776,77 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     await loadRuns();
   }
 
+  function assessmentName(run){
+    return run.client_name || (run.context && (run.context.client_name || run.context.full_name || run.context.name)) || run.client_email || "Participant";
+  }
+
+  function applyAssessmentFilter(){
+    const filter=state.canManageAssessments?$("ghAssessmentFilter").value:"current";
+    const term=state.canManageAssessments?$("ghAssessmentSearch").value.trim().toLowerCase():"";
+    state.runs=state.allRuns.filter(run=>(filter==="all"||(filter==="archived"?run.archived:!run.archived))&&(!term||(assessmentName(run)+" "+(run.client_email||"")).toLowerCase().includes(term)));
+    const archived=state.allRuns.filter(run=>run.archived).length;
+    $("ghAssessmentMessage").textContent=state.allRuns.length-archived+" current · "+archived+" archived · "+state.runs.length+" shown";
+    renderStats();
+    if(!state.runs.some(run=>run.id===state.selectedRunId)){
+      state.selectedRunId=null;
+      state.detailRequest++;
+      window.__currentKcaDetail=null;
+      $("detailMount").innerHTML='<div class="empty">Select an assessment to view its report.</div>';
+    }
+    renderRunList();
+    if(state.runs.length&&!state.selectedRunId) void loadDetail(state.runs[0].id);
+  }
+
+  async function manageAssessment(run,action){
+    if(!state.canManageAssessments||state.assessmentBusy||!state.session?.user?.id)return;
+    const sessionId=state.session.user.id;
+    const archive=action==="archive";
+    if(!window.confirm((archive?"Remove / archive the assessment and report for ":"Restore the assessment and report for ")+assessmentName(run)+" — "+dateLabel(run.submitted_at||run.created_at)+"?\n\nNo assessment answers, plans or client accounts will be deleted."))return;
+    state.assessmentBusy=true;
+    const button=$("ghManageAssessmentBtn");if(button)button.disabled=true;
+    $("ghAssessmentMessage").textContent="Updating assessment...";
+    try{
+      const {data,error}=await state.supabase.rpc("gh_coach_manage_assessment",{p_run:run.id,p_action:action});
+      if(state.session?.user?.id!==sessionId)return;
+      if(error||!data?.ok)throw new Error(error?.message||"Update not confirmed");
+      state.selectedRunId=null;
+      state.detailRequest++;
+      window.__currentKcaDetail=null;
+      $("detailMount").innerHTML='<div class="empty">Refreshing assessments...</div>';
+      await loadRuns();
+      if(state.session?.user?.id===sessionId)$("ghAssessmentMessage").textContent=archive?"Assessment and report archived. All original data retained.":"Assessment and report restored.";
+    }catch(err){
+      if(state.session?.user?.id===sessionId)$("ghAssessmentMessage").textContent="Could not confirm change: "+String(err.message||"Refresh and try again.");
+    }finally{
+      state.assessmentBusy=false;
+      const currentButton=$("ghManageAssessmentBtn");if(currentButton&&state.session?.user?.id===sessionId)currentButton.disabled=false;
+    }
+  }
+
+  function renderAssessmentManagement(run){
+    if(!state.canManageAssessments)return "";
+    return '<div class="card card-pad"><p class="eyebrow">Assessment &amp; Report</p><p class="muted" style="margin-top:8px">'+(run.archived?"This assessment and its report are archived. Restore to return them to your active overview.":"Archive this individual assessment and its report without deleting any data.")+'</p><button class="btn '+(run.archived?"btn-gold":"btn-danger")+'" type="button" id="ghManageAssessmentBtn" style="margin-top:14px">'+(run.archived?"Restore assessment &amp; report":"Remove / archive assessment &amp; report")+'</button></div>';
+  }
+
   async function loadRuns(){
     void loadGhClients();
+    const sessionId=state.session?.user?.id;
+    const request=++state.assessmentRequest;
     document.body.classList.add("loading");
-    const { data, error } = await state.supabase.rpc("kca_coach_dashboard_runs");
-    document.body.classList.remove("loading");
-    if(error){
-      $("detailMount").innerHTML = `<div class="card card-pad alert"><h3>Could not load dashboard.</h3><p class="muted" style="margin-top:12px">${escapeHtml(error.message)}</p></div>`;
-      return;
-    }
-    state.runs = Array.isArray(data) ? data : [];
-    renderStats();
-    renderRunList();
-    if(state.runs.length && !state.selectedRunId) loadDetail(state.runs[0].id);
+    try{
+      const {data,error}=await state.supabase.rpc("gh_coach_dashboard_assessments");
+      if(state.session?.user?.id!==sessionId||state.assessmentRequest!==request)return;
+      if(error||!data||!Array.isArray(data.runs))throw new Error(error?.message||"Invalid assessment response");
+      state.canManageAssessments=data.can_manage===true;
+      state.allRuns=data.runs;
+      $("ghAssessmentControls").classList.toggle("hidden",!state.canManageAssessments);
+      applyAssessmentFilter();
+    }catch(err){
+      if(state.session?.user?.id!==sessionId||state.assessmentRequest!==request)return;
+      state.runs=[];state.allRuns=[];state.selectedRunId=null;state.detailRequest++;window.__currentKcaDetail=null;
+      renderStats();renderRunList();
+      $("detailMount").textContent="Could not load assessments. Please refresh. "+String(err.message||"");
+    }finally{if(state.assessmentRequest===request)document.body.classList.remove("loading");}
   }
 
 function renderGhClients(){
@@ -867,19 +948,27 @@ async function manageGhClient(client,action){
   }
 
   async function loadDetail(runId){
+    const run=state.runs.find(item=>item.id===runId);
+    if(!run)return;
+    const sessionId=state.session?.user?.id;
+    const request=++state.detailRequest;
+    window.__currentKcaDetail=null;
     state.selectedRunId = runId;
     renderRunList();
     $("detailMount").innerHTML = `<div class="empty">Loading participant report...</div>`;
     const { data, error } = await state.supabase.rpc("kca_coach_dashboard_run_detail", { p_run_id:runId });
+    if(state.detailRequest!==request||state.session?.user?.id!==sessionId||state.selectedRunId!==runId)return;
     if(error){
       $("detailMount").innerHTML = `<div class="card card-pad alert"><h3>Could not open report.</h3><p class="muted" style="margin-top:12px">${escapeHtml(error.message)}</p></div>`;
       return;
     }
     if(data.definition) state.definition = data.definition;
     window.__currentKcaDetail = data;
-    $("detailMount").innerHTML = renderOverview(data) + renderIntakeReport(data) + renderSafety(data) + renderAutoReport(data) + renderTwelveWeekPlanDownload(data) + renderBig3(data) + renderDomains(data.run.score_snapshot || {}) + renderResponses(data);
+    $("detailMount").innerHTML = renderAssessmentManagement(run) + renderOverview(data) + renderIntakeReport(data) + renderSafety(data) + renderAutoReport(data) + renderTwelveWeekPlanDownload(data) + renderBig3(data) + renderDomains(data.run.score_snapshot || {}) + renderResponses(data);
+    const manageBtn=$("ghManageAssessmentBtn");
+    if(manageBtn){manageBtn.disabled=state.assessmentBusy;manageBtn.addEventListener("click",()=>manageAssessment(run,run.archived?"restore":"archive"));}
     const publishBtn = $("publishBig3Btn");
-    if(publishBtn) publishBtn.addEventListener("click", () => publishBig3(runId));
+    if(publishBtn){if(run.archived){publishBtn.disabled=true;publishBtn.textContent="Restore assessment to approve plan";}else publishBtn.addEventListener("click", () => publishBig3(runId));}
     const pdfBtn = $("downloadCoachPlanPdfBtn");
     if(pdfBtn) pdfBtn.addEventListener("click", downloadCoachPlanPdf);
   }
@@ -969,6 +1058,8 @@ async function manageGhClient(client,action){
     $("ghClientSearch").addEventListener("input",renderGhClients);
     $("ghClientFilter").addEventListener("change",renderGhClients);
     $("ghClientRefresh").addEventListener("click",loadGhClients);
+    $("ghAssessmentFilter").addEventListener("change",applyAssessmentFilter);
+    $("ghAssessmentSearch").addEventListener("input",applyAssessmentFilter);
     $("copyClientAccessLink").addEventListener("click", async () => {
       const input = $("clientAccessLink");
       if(!input || !input.value) return;
@@ -985,6 +1076,9 @@ async function manageGhClient(client,action){
       state.session = null;
       state.isCoach = false;
       state.ghClients=[];
+      state.assessmentRequest++;state.detailRequest++;state.runs=[];state.allRuns=[];state.selectedRunId=null;state.canManageAssessments=false;window.__currentKcaDetail=null;
+      $("ghAssessmentControls").classList.add("hidden");$("ghAssessmentSearch").value="";$("ghAssessmentFilter").value="current";$("ghAssessmentMessage").textContent="";
+      $("runList").replaceChildren();$("statsGrid").replaceChildren();$("detailMount").replaceChildren();document.body.classList.remove("loading");
       $("ghClientRows").replaceChildren();
       $("ghClientManager").classList.add("hidden");
       show("authSection");
