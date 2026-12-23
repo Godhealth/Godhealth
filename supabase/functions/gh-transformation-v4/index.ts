@@ -39,7 +39,7 @@ async function micronutrients(plan:any){
  }catch(_err){return {status:"not_audited",reason:"USDA data could not be retrieved or validated. No micronutrient adequacy claim is made."};}
 }
 
-async function makePdf(plan:any,report:string){
+async function makePdf(plan:any,report:string,approved=false){
  const pdf=await PDFDocument.create();
  const fonts={regular:await pdf.embedFont(StandardFonts.Helvetica),bold:await pdf.embedFont(StandardFonts.HelveticaBold),serif:await pdf.embedFont(StandardFonts.TimesRomanBold)};
  const navy=rgb(.039,.098,.192),gold=rgb(.72,.58,.31),paper=rgb(.986,.977,.955),ink=rgb(.08,.13,.20),muted=rgb(.32,.38,.45),white=rgb(1,1,1),line=rgb(.87,.86,.81);
@@ -61,7 +61,7 @@ async function makePdf(plan:any,report:string){
  function draw(text:unknown,x:number,yy:number,size=11,font=fonts.regular,color=ink){page.drawText(ascii(text),{x,y:yy,size,font,color});}
  function newPage(section:string){
   page=pdf.addPage([W,H]);page.drawRectangle({x:0,y:0,width:W,height:H,color:paper});page.drawRectangle({x:0,y:H-72,width:W,height:72,color:navy});draw("GODHEALTH",M,H-33,14,fonts.serif,white);draw(safeText(section,65).toUpperCase(),M,H-53,8.5,fonts.bold,gold);
-  page.drawLine({start:{x:M,y:42},end:{x:R,y:42},thickness:.7,color:line});draw("PRIVATE / COACH REVIEW DRAFT",M,25,8,fonts.bold,muted);draw(String(pdf.getPageCount()),R-15,25,8,fonts.regular,muted);y=H-101;
+  page.drawLine({start:{x:M,y:42},end:{x:R,y:42},thickness:.7,color:line});draw(approved?"PRIVATE / COACH REVIEWED":"PRIVATE / COACH REVIEW DRAFT",M,25,8,fonts.bold,muted);draw(String(pdf.getPageCount()),R-15,25,8,fonts.regular,muted);y=H-101;
  }
  function ensure(n:number,section="CONTINUED"){if(y-n<65)newPage(section);}
  function text(v:unknown,size=11,font=fonts.regular,color=ink){
@@ -80,7 +80,7 @@ async function makePdf(plan:any,report:string){
  for(const ln of wrap(name,fonts.bold,18,R-M)){draw(ln,M,cy,18,fonts.bold,white);cy-=25;}
  cy-=25;draw("SIX MONTHS / 26 WEEKS",M,cy,12,fonts.bold,gold);cy-=35;
  for(const ln of wrap("Your seven foundational habits. Your personal priorities. Your sustainable transformation.",fonts.regular,14,R-M)){draw(ln,M,cy,14,fonts.regular,white);cy-=22;}
- page.drawRectangle({x:M,y:107,width:R-M,height:75,color:rgb(.10,.17,.27)});draw("COACH REVIEW DRAFT",M+15,155,12,fonts.bold,gold);draw("Not a diagnosis or treatment. Not approved for automatic delivery.",M+15,131,10,fonts.regular,white);draw("Version 4.0",M,50,9,fonts.regular,white);
+ page.drawRectangle({x:M,y:107,width:R-M,height:75,color:rgb(.10,.17,.27)});draw(approved?"COACH REVIEWED":"COACH REVIEW DRAFT",M+15,155,12,fonts.bold,gold);draw(approved?"Personal coaching guidance, not a medical diagnosis or treatment.":"Not a diagnosis or treatment. Not approved for automatic delivery.",M+15,131,10,fonts.regular,white);draw("Version 4.0",M,50,9,fonts.regular,white);
  if(report==="summary"){
   newPage("Executive overview");h("Your objective");block("Goal",plan.goal);block("Why this matters",plan.why);
   if(plan.flags.length){h("Safety review required");for(const f of plan.flags)text("- "+f,11,fonts.bold);text("Do not progress calorie, fasting or exercise prescriptions until the appropriate qualified professional has reviewed the restrictions.");}
@@ -115,7 +115,7 @@ async function makePdf(plan:any,report:string){
   h("Before use");text("This is an estimated coach draft, not a medically individualized complete diet. Verify allergy and cross-contact safety, nutrient adequacy including iodine/B12/D/calcium/iron/omega-3, cooking safety, actual labels, portion practicality and clinical restrictions before sharing. Biblical dietary choices are faith-based; they are not medical claims.");
  }
  newPage("Evidence and review");h("Evidence foundations");for(const source of plan.sources)text(source,10);h("Coach review");text("Review all assumptions, safety, targets, preferences, menu variety and actual progress before implementing. The KCA is a self-reported coaching tool, not a clinically validated measure of health or spiritual worth. No guaranteed rate of progress.");
- pdf.setTitle("GodHealth "+title+" - Coach Review Draft");pdf.setAuthor("GodHealth");return await pdf.save();
+ pdf.setTitle("GodHealth "+title+(approved?" - Coach Reviewed":" - Coach Review Draft"));pdf.setAuthor("GodHealth");return await pdf.save();
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:headers(req)});
@@ -126,21 +126,50 @@ Deno.serve(async(req:Request)=>{
   if(!jwt)return json(req,{error:"Sign in again."},401);
   const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>16384)return json(req,{error:"Request too large."},413);
   let body:any;try{body=JSON.parse(raw);}catch{return json(req,{error:"Invalid request."},400);}
-  const runId=String(body.run_id||""),action=String(body.action||"generate");if(!UUID.test(runId)||!["generate","summary","lifestyle","nutrition"].includes(action))return json(req,{error:"Invalid assessment or report type."},400);
+  const runId=String(body?.run_id||""),action=String(body?.action||"generate");if(!UUID.test(runId)||!["generate","load","publish","summary","lifestyle","nutrition"].includes(action))return json(req,{error:"Invalid assessment or report type."},400);
   const url=Deno.env.get("SUPABASE_URL"),key=req.headers.get("apikey");
   if(!url||!key)return json(req,{error:"Missing configuration."},503);
-  // Caller JWT and public key only; no service-role access or client-data writes.
+  // Authenticate the caller and verify owner status before creating the private server client.
   const sb=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:"Bearer "+jwt}}});
   const {data:auth,error:authError}=await sb.auth.getUser(jwt);if(authError||!auth?.user)return json(req,{error:"Sign in again."},401);
   const {data:owner,error:ownerError}=await sb.rpc("kca_is_owner");if(ownerError||owner!==true)return json(req,{error:"Owner access required."},403);
+  const actor=auth.user.id;
+  let secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+  if(!secret){try{secret=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default||"";}catch{}}
+  if(!secret)return json(req,{error:"Private report storage is not configured."},503);
+  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+  const draftId=String(body.draft_id||"");
+  if(draftId&&!UUID.test(draftId))return json(req,{error:"Invalid draft ID."},400);
+  const {data:source,error:sourceError}=await admin.rpc("gh_v4_owner_source",{p_actor:actor,p_run:runId,p_draft:draftId||null});
+  if(sourceError||!source?.fingerprint)return json(req,{error:"Assessment unavailable or archived."},404);
+  if(action==="load")return json(req,{ok:true,draft:source.draft,published:source.published});
+  const asBase64=(pdf:Uint8Array)=>{if(pdf.length>5*1024*1024)throw Error("Report too large.");let binary="";for(let i=0;i<pdf.length;i+=8192)binary+=String.fromCharCode(...pdf.subarray(i,i+8192));return btoa(binary);};
+  if(action!=="generate"){
+   const draft=source.draft;
+   if(!draftId||!draft||draft.id!==draftId||!draft.current)return json(req,{error:"The saved draft is missing or outdated. Generate a new draft."},409);
+   const plan=draft.plan;
+   if(action==="publish"){
+    if(body.review_confirmed!==true)return json(req,{error:"Review the PDFs and confirm approval first."},400);
+    if(!Array.isArray(body.reports)||body.reports.some((k:unknown)=>!["summary","lifestyle","nutrition"].includes(String(k))))return json(req,{error:"Select valid reports."},400);
+    const reports=[...new Set<string>(body.reports)];
+    if(!reports.length||plan.flags.length)return json(req,{error:"Select reports and resolve safety concerns before publication."},409);
+    if(reports.includes("lifestyle")&&plan.trainingPlan?.status!=="draft_for_coach")return json(req,{error:"Training review is required."},409);
+    if(reports.includes("nutrition")&&(body.qualified_nutrition_review!==true||plan.menu?.status!=="draft_passed_macro_checks"||plan.menu?.days?.length!==7))return json(req,{error:"A complete valid menu and qualified nutrition review are required."},409);
+    const files:Record<string,string>={};
+    for(const kind of reports)files[kind]=asBase64(await makePdf(plan,kind,true));
+    const {data:published,error:publishError}=await admin.rpc("gh_v4_publish",{p_actor:actor,p_run:runId,p_draft:draftId,p_reports:files,p_nutrition_review:body.qualified_nutrition_review===true});
+    if(publishError||!published?.ok)return json(req,{error:"Publication was not confirmed. Refresh and check status; no partial batch is committed."},409);
+    return json(req,{ok:true,published_count:published.published_count});
+   }
+   return json(req,{ok:true,pdf_base64:asBase64(await makePdf(plan,action)),filename:"GodHealth-V4-"+action+"-coach-draft.pdf"});
+  }
   const {data:detail,error}=await sb.rpc("kca_coach_dashboard_run_detail",{p_run_id:runId});if(error||!detail?.run||detail.run.id!==runId)return json(req,{error:"Assessment unavailable."},404);
   const o=body.options||{},ids=new Set(foods.map(f=>f.id));
   const options={foodReviewConfirmed:o.foodReviewConfirmed===true,approvedFoods:Array.isArray(o.approvedFoods)?o.approvedFoods.filter((x:unknown)=>typeof x==="string"&&ids.has(x)).slice(0,foods.length):[],progress:{
    previousAvgKg:validNumber(o.progress?.previousAvgKg,20,400),recentAvgKg:validNumber(o.progress?.recentAvgKg,20,400),adherence:validNumber(o.progress?.adherence,0,100),sleepHours:validNumber(o.progress?.sleepHours,0,24),days:validNumber(o.progress?.days,0,365),weighins:validNumber(o.progress?.weighins,0,365),recovery:["good","poor"].includes(o.progress?.recovery)?o.progress.recovery:"unknown"}};
   const plan=buildGHPlan(detail,options,foods);plan.micronutrients=await micronutrients(plan);
-  if(action==="generate")return json(req,{ok:true,plan});
-  const pdf=await makePdf(plan,action);if(pdf.length>5*1024*1024)return json(req,{error:"Report too large."},500);
-  let binary="";for(let i=0;i<pdf.length;i+=8192)binary+=String.fromCharCode(...pdf.subarray(i,i+8192));
-  return json(req,{ok:true,pdf_base64:btoa(binary),filename:"GodHealth-V4-"+action+"-coach-draft.pdf"});
- }catch(_err){return json(req,{error:"Could not generate the private coach draft. No client data was changed."},500);}
+  const {data:id,error:saveError}=await admin.rpc("gh_v4_save_draft",{p_actor:actor,p_run:runId,p_plan:plan,p_fingerprint:source.fingerprint});
+  if(saveError||!id)return json(req,{error:"Could not save this draft. Assessment may have changed; generate again."},409);
+  return json(req,{ok:true,plan,draft_id:id,published:source.published});
+ }catch(_err){return json(req,{error:"Could not complete the private report action. Refresh and check the report status."},500);}
 });
