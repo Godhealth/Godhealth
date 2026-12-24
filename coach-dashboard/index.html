@@ -742,7 +742,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       }
     }
     function showDraft(value){
-      draft=value||null;previewed=new Set();$("ghV4Reviewed").checked=false;$("ghV4QualifiedNutrition").checked=false;
+      draft=value?{...value,current:Boolean(value.current&&value.plan?.version==="GodHealth Transformation Engine V4.1")}:null;previewed=new Set();$("ghV4Reviewed").checked=false;$("ghV4QualifiedNutrition").checked=false;
       downloads.classList.toggle("hidden",!draft?.current);approval.classList.toggle("hidden",!draft?.current);
       $("ghV4Preview").innerHTML=draft?.plan?v4Preview(draft.plan):"";
       const choices=$("ghV4ReportChoices");choices.replaceChildren();
@@ -769,7 +769,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     async function reload(restore=true){
       const data=await request("load");if(!same())return;
       published=Array.isArray(data.published)?data.published:[];renderPublished();
-      if(restore){showDraft(data.draft);message.textContent=data.draft?(data.draft.current?"Saved draft loaded. Preview each report before publishing.":"Saved draft is outdated. Generate a new version."):"Generate a private coach draft.";}
+      if(restore){showDraft(data.draft);message.textContent=data.draft?(draft?.current?"Saved draft loaded. Preview each report before publishing.":"Saved draft is outdated or from the previous engine. Generate a fresh V4.1 plan."):"Generate a private coach draft.";}
       updateButtons();
     }
     async function execute(action,kind){
