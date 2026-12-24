@@ -42,6 +42,33 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
 .brand-link{text-decoration:none}.nav-action,.nav-link{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:38px;border:1px solid rgba(217,180,90,.22);border-radius:999px;background:rgba(217,180,90,.055);color:var(--ink-soft);padding:9px 13px;font-size:11px;font-weight:950;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;cursor:pointer}.nav-action:hover,.nav-link:hover{border-color:rgba(241,214,147,.52);color:var(--gold-3)}.foundation-kicker{color:var(--gold-3);font-size:12px;font-weight:950;letter-spacing:.15em;text-transform:uppercase}.foundation-number{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(217,180,90,.10);border:1px solid rgba(217,180,90,.32);color:var(--gold-3);font-size:12px;font-weight:950;flex:0 0 auto}.foundation-card.is-complete .foundation-number{background:rgba(36,24,2,.14);border-color:rgba(36,24,2,.26);color:#241802}
 @media(max-width:880px){.bar{height:76px;padding:0}.nav{display:flex}.brand{font-size:34px}}
 @media(max-width:560px){.nav-link,.nav-action{padding:8px 10px;font-size:10px}.brand{font-size:32px}}
+
+/* Distraction-free assessment workspace */
+body.assessment-active>header,body.assessment-active main>.hero,body.assessment-active>footer{display:none!important}
+body.assessment-active #app{padding:0 0 24px;min-height:100dvh}
+body.assessment-active #app>.wrap{width:min(850px,calc(100% - 32px))}
+body.assessment-active .progress-wrap{position:sticky;top:0;z-index:25;margin:0;padding:17px 0 13px;background:#04160e;box-shadow:0 8px 18px rgba(4,22,14,.55)}
+body.assessment-active #tabs{display:none!important}
+body.assessment-active .screen>.card{margin-top:12px!important;padding:clamp(16px,3vw,30px)}
+body.assessment-active .screen h2{font-size:clamp(29px,4vw,40px);line-height:1.13}
+body.assessment-active .screen .lead{font-size:14px;line-height:1.5;margin-top:8px!important}
+body.assessment-active .assessment-question-shell{margin-top:14px}
+body.assessment-active .question-card{padding:16px;margin-top:8px;border-radius:16px}
+body.assessment-active .form-field label{font-size:15px;line-height:1.45;letter-spacing:0;text-transform:none;font-weight:650}
+body.assessment-active .form-field .choice-pill{font-size:14px;font-weight:600;min-height:44px;padding:10px 12px}
+body.assessment-active .choice-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+body.assessment-active .input,body.assessment-active .select,body.assessment-active .textarea{font-size:16px;padding:12px 14px;border-radius:12px;scroll-margin-top:120px;scroll-margin-bottom:100px}
+body.assessment-active .textarea{min-height:84px}
+body.assessment-active .wizard-actions{position:sticky;bottom:0;z-index:15;background:#0a2417;padding:12px 0 max(12px,env(safe-area-inset-bottom));margin-top:14px;display:grid;grid-template-columns:1fr 1.5fr;gap:10px;box-shadow:0 -8px 18px rgba(4,22,14,.3)}
+body.assessment-active .wizard-actions .btn{min-width:0;width:100%;min-height:46px;padding:12px 14px;font-size:13px;letter-spacing:0;text-transform:none}
+body.assessment-active .question-title{font-size:clamp(18px,2.4vw,22px);padding-bottom:10px}
+body.assessment-active .question-step{letter-spacing:.04em}
+body.assessment-active .question-helper{font-size:12px;margin:0}
+body.assessment-active .domain-head{margin:8px 0}
+body.assessment-active .choice-pill:focus-within{outline:2px solid var(--gold-3);outline-offset:2px}
+.assessment-wordmark{font-family:"Cormorant Garamond",serif;color:var(--gold-3);font-size:22px;font-weight:700;letter-spacing:.05em;margin-bottom:8px;line-height:1}
+@media(max-width:600px){body.assessment-active .choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.assessment-active #app>.wrap{width:calc(100% - 20px)}body.assessment-active .screen>.card{padding:14px}body.assessment-active .question-card{padding:12px}body.assessment-active .form-field .choice-pill{font-size:13px;padding:9px}body.assessment-active .scale{gap:6px}body.assessment-active .scale label{min-height:48px;padding:9px 12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -92,6 +119,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   <section class="section hidden" id="app">
     <div class="wrap">
       <div class="progress-wrap">
+        <div class="assessment-wordmark">GodHealth</div>
         <div class="progress-meta"><span id="progressLabel">Step 1 of 4</span><span id="progressPercent">0%</span></div>
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
       </div>
@@ -371,13 +399,13 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
 
   function saveLocalDraft(){
     try{
-      window.localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(draftPayload()));
+      if(state.session?.user?.id)window.localStorage.setItem(LOCAL_DRAFT_KEY+"_"+state.session.user.id, JSON.stringify(draftPayload()));
     }catch(_error){}
   }
 
   function restoreLocalDraft(){
     try{
-      const raw = window.localStorage.getItem(LOCAL_DRAFT_KEY);
+      const raw = state.session?.user?.id ? window.localStorage.getItem(LOCAL_DRAFT_KEY+"_"+state.session.user.id) : null;
       if(!raw) return;
       const draft = JSON.parse(raw);
       if(draft && typeof draft === "object"){
@@ -390,7 +418,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   }
 
   function clearLocalDraft(){
-    try{ window.localStorage.removeItem(LOCAL_DRAFT_KEY); }catch(_error){}
+    try{if(state.session?.user?.id)window.localStorage.removeItem(LOCAL_DRAFT_KEY+"_"+state.session.user.id);}catch(_error){}
   }
 
   async function ensureSession(){
@@ -421,6 +449,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     if(error) throw error;
     state.definition = data;
     KCA.assertDefinition(state.definition);
+    const produce=state.definition.personal_transformation_intake.find(f=>f.id==="NU3");if(state.intake.NU3&&!produce?.options?.includes(state.intake.NU3))delete state.intake.NU3;
     $("versionPill").textContent = "Version " + (state.definition.schema_version || "3.0.0");
   }
 
@@ -429,9 +458,9 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       setAuthMessage("Supabase configuration was not found. Ask GodHealth for access.", true);
       return;
     }
-    restoreLocalDraft();
     state.session = await ensureSession();
     if(!state.session) return;
+    restoreLocalDraft();
     try{
       await loadDefinition();
       await loadLatest();
@@ -487,7 +516,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       renderTabs();
       $("app").classList.remove("hidden");
       showScreen("intro");
-      $("app").scrollIntoView({ behavior:"smooth", block:"start" });
+
     });
     $("restoreBtn").addEventListener("click", async () => {
       await loadLatest();
@@ -520,18 +549,19 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showScreen(button.dataset.back)));
     document.addEventListener("change", event => {
       if(event.target.matches("[data-answer]")){
+        const answeredIndex=state.core_index,answeredId=event.target.name;
         state.core_answers[event.target.name] = Number(event.target.value);
         saveDraft();
         window.setTimeout(() => {
           if(!document.getElementById("screenDeep")?.classList.contains("active")) return;
-          if(state.core_index < coreQuestions().length - 1){
+          if(state.core_index===answeredIndex&&coreQuestions()[state.core_index]?.id===answeredId&&state.core_index < coreQuestions().length - 1){
             state.core_index += 1;
             renderCurrentCoreQuestion();
             saveDraft();
           }
         }, 220);
       }
-      if(event.target.matches("[data-intake]")){
+      if(event.target.matches("[data-intake],[data-intake-other]")){
         readCurrentIntake(false);
         saveDraft();
       }
@@ -559,8 +589,8 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     const card = $("screenIntro").querySelector(".card");
     card.innerHTML = `
       <p class="eyebrow">Before you start</p>
-      <h2>Consent and safety first.</h2>
-      <p class="lead" style="margin-top:14px">This premium assessment gives coaching clarity. It is educational and does not diagnose, treat, or replace qualified medical or mental-health support.</p>
+      <h2>Before we start</h2>
+      <p class="lead" style="margin-top:14px">Answer honestly. These questions help us make your plan safe and personal. Coaching does not replace medical care.</p>
       <div class="form-field" style="margin-top:22px">
         <label for="clientName">Full name</label>
         <input class="input" id="clientName" name="client_name" type="text" autocomplete="name" required placeholder="Your full name" value="${escapeHtml(state.consent.full_name || state.intake.full_name || "")}">
@@ -587,7 +617,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     mount.innerHTML = (state.definition.safety_gates || []).map(gate => {
       const val = state.consent.explicit_safety_v4===true ? state.safety_answers[gate.id] : "";
       return `<div class="question-card">
-        <strong>${escapeHtml(gate.question || gate.prompt || gate.if_yes || gate.id)}</strong>
+        <strong>${escapeHtml(({G1:"Has a doctor told you to limit exercise, fasting, weight loss or major diet changes?",G2:"Do you have unexplained chest pain, fainting, severe shortness of breath or worsening symptoms?",G3:"Are you pregnant, recently postpartum, recovering from surgery or managing a condition that affects diet or exercise?",G4:"Do you have a current or recent eating disorder, purging, severe restriction or loss-of-control eating that needs support?",G5:"Are you in a mental health crisis or in need of urgent support?",G6:"Do you take medication or receive treatment that may affect your energy, appetite, weight, sleep or exercise?"})[gate.id]||gate.question||gate.id)}</strong>
         <div class="yesno">
           <label><input type="radio" name="${escapeHtml(gate.id)}" value="no" ${val === "no" ? "checked" : ""}> No</label>
           <label><input type="radio" name="${escapeHtml(gate.id)}" value="yes" ${val === "yes" ? "checked" : ""}> Yes</label>
@@ -614,11 +644,11 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
 
   function visibleIntakeFields(){
     const omitted=new Set(["HI2","HI3","HI7","NU11","RC1","RC2","FA4","EN6","GL6"]);
-    return (state.definition.personal_transformation_intake || []).filter(field => !omitted.has(field.id) && shouldShowField(field));
+    return (state.definition.personal_transformation_intake || []).filter(field => !omitted.has(field.id) && !field.id.endsWith("_OTHER") && shouldShowField(field));
   }
 
   function simpleField(field){
-    const updatedLabels={GL1:"What is your main six-month goal?",GL7:"How ready are you to change over the next six months?",HI1:"What was your weight about 3 months ago? (kg)",HI6:"Why did earlier attempts stop, fail or lead to weight regain?",PR2:"Which sex-based equation should be used for your initial energy estimate? (Discuss individual needs with your coach.)"};
+    const updatedLabels={PR2:"Gender",GL1:"What is your main 6-month goal?",GL4:"Why is this goal important to you?",GL7:"How ready are you to change?",HI6:"Why did previous attempts not work?",NU3:"How much fruit and vegetables do you eat in total per day?",NU4:"How often do you eat whole grains, beans, nuts or seeds?",NU5:"How many meals include protein?",NU12:"Who buys and cooks your food?",SL5:"Has anyone noticed loud snoring or pauses in your breathing?",EN1:"Who do you live with?",EN5:"When do you have time for healthy habits?",EN7:"What usually disrupts your routine?",SS1:"What thoughts or feelings get in your way?",SS2:"Which faith habits would you like to strengthen?"};
     return { ...field, label:updatedLabels[field.id]||simpleIntakeLabels[field.id] || field.label || field.id };
   }
 
@@ -631,7 +661,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       ["PR1","PR2","PR3","PR4"],["GH4_MEDICAL","GH9_LABS"],["PR5","PR6"],["PR7","PR8"],["PR9","PR10","GH1_DAY"],
       ["GL1","GL2"],["GL5","GL7"],["HI1","HI4"],["HI5","HI6"],
       ["NU1","NU2","GH2_FOOD"],["GH3_WATER","NU9","NU10"],["NU3","NU4","NU5"],["NU6","NU7","NU8"],
-      ["NU12","NU13"],["MP01","MP02","MP03"],["MP05","MP06","MP07"],["MP08","MP09"],["MP11","MP12"],["MP13","MP14"],
+      ["NU12","NU13"],["MP01","MP02","MP03"],["MP05"],["MP06"],["MP07"],["MP08"],["MP09"],["MP11","MP12"],["MP13"],["MP14A"],["MP14"],
       ["TR1","TR2","GH5_MODERATE","GH6_VIGOROUS"],["TR3","TR4","TR5","TR6"],["TR7","TR8"],["TR9","TR10"],
       ["SL1","SL2","SL3"],["SL4","SL5"],["SL6","GH7_ENERGY","SL7"],["EN1","EN2"],["EN3","EN4"],["EN5","EN7"],["SS1","SS2"]
     ];
@@ -706,8 +736,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     const screen = $("screenCore");
     screen.querySelector(".card").innerHTML = `
       <p class="eyebrow">Adaptive intake</p>
-      <h2>Your personal context.</h2>
-      <p class="lead" style="margin-top:14px">Related questions are grouped into short steps. Your answers help your coach build your six-month lifestyle transformation.</p>
+      <h2>Your lifestyle</h2>
       <div id="intakeFields"></div>`;
     const firstMissing = intakeScreens().findIndex(fields=>fields.some(field=>field.required&&!hasReportValue(state.intake[field.id])));
     if(firstMissing >= 0 && !(state.intake_index > 0)) state.intake_index = firstMissing;
@@ -723,7 +752,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
         <div class="question-step"><span>Step ${state.intake_index+1} of ${screens.length}</span><span>${escapeHtml((fields[0].section||"intake").replace(/_/g," "))}</span></div>
         <div class="question-card" style="display:grid;gap:18px">
           ${fields.map(field=>fieldHtml(field)).join("")}
-          <p class="question-helper">Answer what applies. Required fields are marked *. Press Next when ready.</p>
+          <p class="question-helper">* Required</p>
         </div>
         <div class="wizard-actions">
           <button class="btn btn-outline" id="intakeBackBtn" type="button">${state.intake_index===0?"Back To Safety":"Previous Step"}</button>
@@ -732,6 +761,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       </div>`;
     $("intakeBackBtn").addEventListener("click",goToPreviousIntake);
     $("intakeNextBtn").addEventListener("click",goToNextIntake);
+    updateQuestionProgress();scrollToQuestionStart();
   }
 
   function fieldHtml(field){
@@ -747,7 +777,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       return `<div class="form-field"><label for="${escapeHtml(field.id)}">${label}</label><select class="select" ${attrs}><option value="">Choose 0-10...</option>${options}</select></div>`;
     }
     if(field.type === "single_select"){
-      return `<div class="form-field"><label for="${escapeHtml(field.id)}">${label}</label><select class="select" ${attrs}><option value="">Select...</option>${(field.options || []).map(opt => `<option value="${escapeHtml(opt)}" ${String(value || "") === String(opt) ? "selected" : ""}>${escapeHtml(opt)}</option>`).join("")}</select></div>`;
+      return `<div class="form-field"><label for="${escapeHtml(field.id)}">${label}</label><select class="select" ${attrs}><option value="">Select...</option>${(field.options || []).map(opt => `<option value="${escapeHtml(opt)}" ${String(value || "") === String(opt) ? "selected" : ""}>${escapeHtml(field.id==="PR2"?String(opt).charAt(0).toUpperCase()+String(opt).slice(1):opt)}</option>`).join("")}</select></div>`;
     }
     if(field.type === "boolean"){
       return `<div class="form-field"><label id="${escapeHtml(field.id)}-label">${label}</label><div class="choice-grid" data-intake id="${escapeHtml(field.id)}" name="${escapeHtml(field.id)}" role="radiogroup" aria-labelledby="${escapeHtml(field.id)}-label" tabindex="-1">
@@ -764,7 +794,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       return `<div class="form-field" style="grid-column:1/-1"><label id="${escapeHtml(field.id)}-label">${label}</label><div class="choice-grid" ${attrs} data-intake-multi role="group" aria-labelledby="${escapeHtml(field.id)}-label" tabindex="-1">${(field.options || []).map(opt => {
         const id = `${field.id}-${opt}`.replace(/[^a-zA-Z0-9_-]/g, "-");
         return `<label class="choice-pill ${values.includes(opt) ? "is-selected" : ""}" for="${escapeHtml(id)}"><input data-intake-option id="${escapeHtml(id)}" name="${escapeHtml(field.id)}" value="${escapeHtml(opt)}" type="checkbox" ${values.includes(opt) ? "checked" : ""}><span>${escapeHtml(opt)}</span></label>`;
-      }).join("")}</div><p class="small">Tap once to select. You can choose multiple answers.</p></div>`;
+      }).join("")}</div><p class="small">Select all that apply.</p>${(field.options||[]).includes("Other (describe below)")?`<div id="${escapeHtml(field.id)}-other-wrap" class="${values.includes("Other (describe below)")?"":"hidden"}" style="margin-top:8px"><label for="${escapeHtml(field.id)}_OTHER">Other — please specify</label><input class="input" type="text" maxlength="400" data-intake-other id="${escapeHtml(field.id)}_OTHER" value="${escapeHtml(state.intake[field.id+"_OTHER"]||"")}" placeholder="Type your answer"></div>`:""}</div>`;
     }
     if(field.type === "textarea" || field.type === "long_text"){
       return `<div class="form-field" style="grid-column:1/-1"><label for="${escapeHtml(field.id)}">${label}</label><textarea class="textarea" ${attrs} placeholder="Your answer">${escapeHtml(value || "")}</textarea></div>`;
@@ -797,6 +827,8 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       if(typeof value==="string")value=value.trim();
       if(["integer","decimal","number","scale_0_10"].includes(field.type)&&value!=="")value=Number(value);
       state.intake[field.id]=value;
+      const other=$(field.id+"_OTHER"),otherWrap=$(field.id+"-other-wrap");
+      if(other&&otherWrap){const chosen=Array.isArray(value)&&value.includes("Other (describe below)");otherWrap.classList.toggle("hidden",!chosen);if(chosen){state.intake[field.id+"_OTHER"]=other.value.trim();if(validate&&!other.value.trim()){alert("Please specify your other choice.");other.focus();return false;}}else{delete state.intake[field.id+"_OTHER"];other.value="";}}
       const error=validateFieldValue(field,value);
       if(validate&&error){alert(error);el.focus();return false;}
     }
@@ -812,7 +844,8 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     const screens=intakeScreens();
     for(let index=0;index<screens.length;index++){
       for(const field of screens[index]){
-        const error=validateFieldValue(field,state.intake[field.id]);
+        const current=state.intake[field.id];
+        const error=validateFieldValue(field,current)||(Array.isArray(current)&&current.includes("Other (describe below)")&&!hasReportValue(state.intake[field.id+"_OTHER"])&&["MP05","MP06","MP07","MP08","MP09","MP14A"].includes(field.id)?"Please specify your other choice for "+field.label:"");
         if(error){alert(error);state.intake_index=index;renderIntakeFields();return false;}
       }
     }
@@ -864,6 +897,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     (state.definition.personal_transformation_intake || []).forEach(field => {
       if(!(field.id in state.intake)) return;
       const value = state.intake[field.id];
+      if(field.type === "single_select"&&Array.isArray(field.options)&&!field.options.includes(value)){delete state.intake[field.id];return;}
       if(field.type === "scale_0_10"){
         state.intake[field.id] = normalizeScaleValue(value);
         return;
@@ -880,8 +914,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     const screen = $("screenDeep");
     screen.querySelector(".card").innerHTML = `
       <p class="eyebrow">24-question core</p>
-      <h2>Kingdom Capacity Core.</h2>
-      <p class="lead" style="margin-top:14px">One statement at a time. Answer honestly; this is for clarity, not shame.</p>
+      <h2>Body, Soul &amp; Spirit</h2>
       <div id="coreQuestions"></div>`;
     const questions = coreQuestions();
     const firstMissing = questions.findIndex(question => state.core_answers[question.id] === undefined);
@@ -930,6 +963,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     if(next) next.addEventListener("click", goToNextCore);
     const submit = $("submitBtn");
     if(submit) submit.addEventListener("click", submitAssessment);
+    updateQuestionProgress();scrollToQuestionStart();
   }
 
   function goToNextCore(){
@@ -1287,6 +1321,7 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
   }
 
   function showScreen(name){
+    document.body.classList.toggle("assessment-active",["intro","core","deep","result"].includes(name));
     document.querySelectorAll(".screen").forEach(item => item.classList.remove("active"));
     $("screen" + name.charAt(0).toUpperCase() + name.slice(1)).classList.add("active");
     const progressWrap = document.querySelector(".progress-wrap");
@@ -1303,8 +1338,24 @@ footer{padding:42px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     $("progressPercent").textContent = percent + "%";
     $("progressFill").style.width = percent + "%";
     document.querySelectorAll(".tab").forEach(item => item.classList.toggle("active", Number(item.dataset.step) <= step));
+    if(name==="core"||name==="deep") updateQuestionProgress();
+    scrollToQuestionStart();
   }
 
+  function scrollToQuestionStart(){
+    if(!document.body.classList.contains("assessment-active"))return;
+    window.scrollTo({top:0,left:0,behavior:"instant"});
+  }
+  function updateQuestionProgress(){
+    const total=intakeScreens().length,core=coreQuestions().length;
+    const active=$("screenCore")?.classList.contains("active"),deep=$("screenDeep")?.classList.contains("active");
+    if(!active&&!deep)return;
+    const step=active?state.intake_index+1:state.core_index+1;
+    const n=active?total:core;
+    const progress=Math.min(99,Math.round((1+(active?state.intake_index:total+state.core_index))/(1+total+core)*100));
+    $("progressLabel").textContent=(active?"Personal intake":"Body, Soul & Spirit")+" · "+step+" / "+n;
+    $("progressPercent").textContent=progress+"%";$("progressFill").style.width=progress+"%";
+  }
   function reveal(){
     const observer = new IntersectionObserver(entries => entries.forEach(entry => {
       if(entry.isIntersecting) entry.target.classList.add("visible");
