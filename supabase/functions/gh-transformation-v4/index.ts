@@ -81,9 +81,9 @@ async function makePdf(plan:any,report:string,approved=false){
  cy-=25;draw("SIX MONTHS / 26 WEEKS",M,cy,12,fonts.bold,gold);cy-=35;
  for(const ln of wrap("Your seven foundational habits. Your personal priorities. Your sustainable transformation.",fonts.regular,14,R-M)){draw(ln,M,cy,14,fonts.regular,white);cy-=22;}
  page.drawRectangle({x:M,y:107,width:R-M,height:75,color:rgb(.10,.17,.27)});draw(approved?"COACH REVIEWED":"COACH REVIEW DRAFT",M+15,155,12,fonts.bold,gold);draw(approved?"Personal coaching guidance, not a medical diagnosis or treatment.":"Not a diagnosis or treatment. Not approved for automatic delivery.",M+15,131,10,fonts.regular,white);draw("PRIVATE EDITION / V4.1",M,50,9,fonts.regular,white);
- if(plan.safetyNote){newPage("Before you begin");h(plan.reviewMode==="urgent_review"?"Important: seek appropriate support":"A note before you begin");text(plan.safetyNote,12);if(plan.flags?.length){h("Items to discuss");for(const f of plan.flags)text("- "+f,11);}block("How to use your roadmap",plan.reviewMode==="standard"?"Work on the first priorities, maintain the seven foundations, and review progress with your coach.":"The complete roadmap remains available. It is educational and conditional; follow existing care instructions and obtain suitable professional guidance before implementing changes.");}
+ if(plan.safetyNote&&plan.reviewMode!=="standard"){newPage("Before you begin");h(plan.reviewMode==="urgent_review"?"Important: seek appropriate support":"A note before you begin");text(plan.safetyNote,12);if(plan.flags?.length){h("Items to discuss");for(const f of plan.flags)text("- "+f,11);}block("How to use your roadmap",plan.reviewMode==="standard"?"Work on the first priorities, maintain the seven foundations, and review progress with your coach.":"The complete roadmap remains available. It is educational and conditional; follow existing care instructions and obtain suitable professional guidance before implementing changes.");}
  if(report==="summary"){
-  newPage("Executive overview");h("Your objective");block("Goal",plan.goal);block("Why this matters",plan.why);
+  newPage("Executive overview");h("Your objective");block("Goal",plan.goal);block("Why this matters",plan.why);if(plan.reviewMode==="standard"&&plan.safetyNote)text(plan.safetyNote,10,fonts.regular,muted);
   if(plan.flags.length&&!plan.safetyNote){h("Safety review required");for(const f of plan.flags)text("- "+f,11,fonts.bold);text("Do not progress calorie, fasting or exercise prescriptions until the appropriate qualified professional has reviewed the restrictions.");}
   h("First priorities");for(const [n,p] of plan.priorities.slice(0,3).entries()){block("Priority "+(n+1)+" / "+p.habit,p.reason);text(p.action);text("Measure: "+p.measure,10,fonts.regular,muted);rule();}
   h("Energy estimate");if(plan.energy){block("Estimated energy",plan.energy.ree+" kcal REE / "+plan.energy.tdee+" kcal TDEE");block("Starting range",plan.energy.low+"-"+plan.energy.high+" kcal/day; protein estimate "+plan.energy.proteinLow+"-"+plan.energy.proteinHigh+" g/day");text(plan.energy.note,10,fonts.regular,muted);}else text("Individual calorie and protein prescriptions are held for qualified review.");
@@ -161,7 +161,7 @@ Deno.serve(async(req:Request)=>{
   const asBase64=(pdf:Uint8Array)=>{if(pdf.length>5*1024*1024)throw Error("Report too large.");let binary="";for(let i=0;i<pdf.length;i+=8192)binary+=String.fromCharCode(...pdf.subarray(i,i+8192));return btoa(binary);};
   if(action!=="generate"){
    const draft=source.draft;
-   if(!draftId||!draft||draft.id!==draftId||!draft.current)return json(req,{error:"The saved draft is missing or outdated. Generate a new draft."},409);
+   if(!draftId||!draft||draft.id!==draftId||!draft.current||draft.plan?.version!=="GodHealth Transformation Engine V4.1")return json(req,{error:"The saved draft is missing or uses an older engine. Generate a new V4.1 draft."},409);
    const plan=draft.plan;
    if(action==="publish"){
     if(body.review_confirmed!==true)return json(req,{error:"Review the PDFs and confirm approval first."},400);
