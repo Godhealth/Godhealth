@@ -664,11 +664,21 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     if(run.archived)return '<div class="card card-pad"><p class="eyebrow">Transformation Studio V4</p><p class="muted">Restore this assessment before generating a new coach draft.</p></div>';
     const intake=getIntakePayload(detail),diet=String(intake.MP01||"").toLowerCase(),likes=["MP05","MP06","MP07","MP08","MP09"].flatMap(k=>Array.isArray(intake[k])?intake[k]:[]);
     const allowed=f=>diet==="mixed diet (meat, fish and plant foods)"||diet==="pescatarian"&&f.tag!=="meat"||diet==="vegetarian"&&!["meat","fish"].includes(f.tag)||diet==="vegan"&&!["meat","fish","egg","milk"].includes(f.tag)||diet==="dairy-free"&&f.tag!=="milk";
-    const choices=v4Foods.filter(allowed);
+    const missingDiet=!intake.MP01||intake.MP01==="Other / no preference",missingMeals=!intake.MP02||intake.MP02==="Flexible / not sure",missingAllergy=!intake.MP04;
+    const safetyAnswers=detail.intake?.safety_answers||{},oldConsent=detail.intake?.consent||{},oldSafety=run.safety_flags||detail.run?.safety_flags||{};
+    const missingSafety=oldConsent.explicit_safety_v4!==true||!intake.GH4_MEDICAL||Array.from({length:6},(_,n)=>safetyAnswers["G"+(n+1)]).some(v=>v==null||v==="");
+    const noKnownPositive=Array.from({length:6},(_,n)=>safetyAnswers["G"+(n+1)]).every(v=>v==null||v===""||["no","false"].includes(String(v).toLowerCase()))&&!oldSafety.has_flags&&!oldSafety.stop_normal_recommendation_flow;
+    const choices=missingDiet?v4Foods:v4Foods.filter(allowed);
     return `<section class="card card-pad" id="ghV4Studio" style="border-color:rgba(217,180,90,.65)" aria-label="Transformation Studio">
-      <p class="eyebrow">GodHealth Transformation Studio V4</p><h2 style="margin-top:8px">Personal six-month plan.</h2>
+      <p class="eyebrow">GodHealth Transformation Studio V4.2</p><h2 style="margin-top:8px">Your client’s six-month transformation.</h2>
       <p class="muted" style="margin-top:12px">Generate a safety-screened, science-informed 26-week coach draft, rooted in the Seven Daily Temple Habits. Existing assessments and earlier report versions are retained. Nothing is sent to the client automatically; publish only after reviewing the saved draft.</p>
       <div class="report-note" style="margin-top:16px"><strong>Food review:</strong> ${escapeHtml(intake.MP04||"Not documented")} · ${escapeHtml(intake.MP01||"Eating style not documented")} · ${escapeHtml(intake.MP02||"Meal frequency not documented")}<br><span class="small">Only select foods you have confirmed the client tolerates and wants. The generator always produces the roadmap. It holds calculated menus for unresolved allergies, medical restrictions, missing information or inadequate nutrient totals.</span></div>
+      ${missingDiet||missingMeals||missingAllergy||missingSafety&&noKnownPositive?`<details style="margin-top:14px" open><summary class="pill" style="cursor:pointer">Complete older intake information (optional)</summary><div style="display:grid;gap:12px;margin-top:12px"><p class="small">Only enter information you have directly confirmed with this client. These details apply to the generated draft, not the original assessment. Existing positive answers are never overridden.</p>
+       ${missingSafety&&noKnownPositive?`<label class="report-note" style="display:flex;gap:10px"><input type="checkbox" id="ghV4NoRestrictions" data-v4-supplement><span>I confirmed all six safety questions with the client. They report no clinician-imposed restrictions, concerning symptoms, pregnancy/recovery/special medical conditions, eating-disorder concerns, urgent mental-health needs, relevant medication or active treatment, or other relevant medical conditions. I am not overriding any positive answer.</span></label>`:""}
+       ${missingDiet?`<div class="form-field"><label for="ghV4Diet">Confirmed eating style</label><select class="input" id="ghV4Diet" data-v4-supplement><option value="">Not confirmed</option>${["Mixed diet (meat, fish and plant foods)","Pescatarian","Vegetarian","Vegan","Dairy-free"].map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("")}</select></div>`:""}
+       ${missingMeals?`<div class="form-field"><label for="ghV4Meals">Confirmed meals per day</label><select class="input" id="ghV4Meals" data-v4-supplement><option value="">Not confirmed</option><option value="2">2</option><option value="3">3</option><option value="4 or more / smaller meals">4 or more</option></select></div>`:""}
+       ${missingAllergy?`<label class="report-note" style="display:flex;gap:10px"><input type="checkbox" id="ghV4NoAllergies" data-v4-supplement><span>The client confirmed no known food allergies, intolerances or medical food exclusions.</span></label>`:""}
+      </div></details>`:""}
       <details style="margin-top:14px"><summary class="pill" style="cursor:pointer">Review and select ingredients</summary><div style="display:grid;gap:12px;margin-top:12px">
         ${["protein","starch","veg","fruit","fat"].map(g=>`<div><p class="eyebrow">${escapeHtml(g)}</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${choices.filter(f=>f.group===g).map(f=>`<label class="report-note" style="padding:8px 10px;display:flex;gap:8px;align-items:center"><input type="checkbox" data-v4-food value="${escapeHtml(f.id)}" style="accent-color:var(--gold-2)"><span>${escapeHtml(f.name)}${likes.includes(f.pref)?' <span class="pill ok">Preferred</span>':""}</span></label>`).join("")||'<p class="small">No matching confirmed food style.</p>'}</div></div>`).join("")}
         <label class="report-note" style="display:flex;gap:10px"><input type="checkbox" id="ghV4FoodConfirmed" style="accent-color:var(--gold-2)"><span>I reviewed allergies, intolerances, medical context, disliked foods and cross-contact risks, and confirmed these selected foods with the client. This is still a draft; nutrient adequacy and professional review are required.</span></label>
@@ -701,15 +711,17 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       if(input.type==="number"){if(!input.checkValidity())throw Error("Check the entered progress values.");progress[input.dataset.v4Progress]=Number(input.value);}
       else progress[input.dataset.v4Progress]=input.value;
     }
-    return {foodReviewConfirmed:$("ghV4FoodConfirmed").checked,approvedFoods:Array.from(studio.querySelectorAll("[data-v4-food]:checked")).map(el=>el.value),progress};
+    return {coachSupplement:{confirmedNoRestrictions:$("ghV4NoRestrictions")?.checked===true,confirmedNoAllergies:$("ghV4NoAllergies")?.checked===true,diet:$("ghV4Diet")?.value||"",meals:$("ghV4Meals")?.value||""},foodReviewConfirmed:$("ghV4FoodConfirmed").checked,approvedFoods:Array.from(studio.querySelectorAll("[data-v4-food]:checked")).map(el=>el.value),progress};
   }
   function v4Preview(plan){
     const e=plan.energy,menu=plan.menu||{},train=plan.trainingPlan||{};
-    return `<div class="grid g3" style="margin-bottom:14px"><div class="stat"><strong>26</strong><span>Weeks</span></div><div class="stat"><strong>7</strong><span>Foundational habits</span></div><div class="stat"><strong>${e?escapeHtml(e.target):"Held"}</strong><span>${e?"Estimated kcal/day":"Safety review"}</span></div></div>
+    return `<div class="grid g3" style="margin-bottom:14px"><div class="stat"><strong>26</strong><span>Weeks</span></div><div class="stat"><strong>7</strong><span>Foundational habits</span></div><div class="stat"><strong>${e?escapeHtml(e.target):"26 weeks"}</strong><span>${e?"Estimated kcal/day":"Practical habit roadmap"}</span></div></div>
       ${plan.flags.length?`<div class="report-note" style="border-color:rgba(217,77,58,.65)"><strong>${plan.reviewMode==="urgent_review"?"Urgent support first":"Complete 26-week review roadmap"}</strong><p>${escapeHtml(plan.safetyNote||"Review required.")}</p><p>${plan.flags.map(x=>escapeHtml(x)).join("<br>")}</p></div>`:""}
       <h3 style="margin-top:16px">First coaching priorities</h3><div class="grid g3" style="margin-top:12px">${plan.priorities.slice(0,3).map((p,n)=>`<div class="report-note"><span class="pill">#${n+1}</span><strong style="display:block;margin-top:8px">${escapeHtml(p.habit)}</strong><p class="small">${escapeHtml(p.reason)}</p><p style="margin-top:8px">${escapeHtml(p.action)}</p></div>`).join("")}</div>
       <div class="report-note" style="margin-top:12px"><strong>Nutrition:</strong> ${escapeHtml(menu.reason)}<br><span class="small">${escapeHtml(plan.micronutrients?.reason||"Micronutrients require review.")}</span></div>
       ${menu.days?.length?`<details style="margin-top:12px"><summary class="pill" style="cursor:pointer">Preview seven daily totals</summary><div style="overflow:auto;margin-top:10px"><table style="width:100%;text-align:left;border-collapse:collapse;font-size:13px"><thead><tr><th>Day</th><th>kcal</th><th>P (g)</th><th>C (g)</th><th>F (g)</th><th>Fibre (g)</th><th>Produce (g)</th></tr></thead><tbody>${menu.days.map(d=>`<tr>${[d.day,d.totals.kcal,d.totals.p,d.totals.c,d.totals.f,d.totals.fibre,d.totals.produce].map(x=>`<td style="padding:6px;border-bottom:1px solid var(--gold-line)">${escapeHtml(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`:""}
+      ${plan.dailyRoutine?.length?`<details style="margin-top:12px"><summary class="pill" style="cursor:pointer">Preview daily routine</summary><div style="display:grid;gap:8px;margin-top:10px">${plan.dailyRoutine.map(x=>`<div class="report-note"><strong>${escapeHtml(x.time)}</strong><p>${escapeHtml(x.action)}</p></div>`).join("")}</div></details>`:""}
+      ${train.workouts?.length?`<details style="margin-top:12px"><summary class="pill" style="cursor:pointer">Preview personalized workouts</summary><div style="display:grid;gap:8px;margin-top:10px">${train.workouts.map(w=>`<div class="report-note"><strong>${escapeHtml(w.name)}</strong><p>${w.exercises.map(x=>escapeHtml(x.name+" — "+x.sets+" sets × "+x.reps)).join("<br>")}</p></div>`).join("")}</div></details>`:""}
       <div class="report-note" style="margin-top:12px"><strong>Training:</strong> ${escapeHtml(train.reason||plan.training)}</div>
       <div class="report-note" style="margin-top:12px"><strong>Progress decision:</strong> ${escapeHtml(plan.adaptation)}</div>
       ${plan.dataGaps.length?`<div class="report-note" style="margin-top:12px"><strong>Missing information:</strong><p>${plan.dataGaps.map(x=>escapeHtml(x)).join("<br>")}</p></div>`:""}
@@ -742,7 +754,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       }
     }
     function showDraft(value){
-      draft=value?{...value,current:Boolean(value.current&&value.plan?.version==="GodHealth Transformation Engine V4.1")}:null;previewed=new Set();$("ghV4Reviewed").checked=false;$("ghV4QualifiedNutrition").checked=false;
+      draft=value?{...value,current:Boolean(value.current&&value.plan?.version==="GodHealth Transformation Engine V4.2")}:null;previewed=new Set();$("ghV4Reviewed").checked=false;$("ghV4QualifiedNutrition").checked=false;
       downloads.classList.toggle("hidden",!draft?.current);approval.classList.toggle("hidden",!draft?.current);
       $("ghV4Preview").innerHTML=draft?.plan?v4Preview(draft.plan):"";
       const choices=$("ghV4ReportChoices");choices.replaceChildren();
@@ -755,7 +767,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
       updateButtons();
     }
     studio.addEventListener("change",event=>{
-      if(event.target.matches("[data-v4-food],[data-v4-progress],#ghV4FoodConfirmed")){
+      if(event.target.matches("[data-v4-food],[data-v4-progress],[data-v4-supplement],#ghV4FoodConfirmed")){
         revision++;showDraft(null);message.textContent="Inputs changed. Generate and review a new saved draft.";
       }
       updateButtons();
@@ -769,7 +781,7 @@ footer{padding:38px 0;color:var(--ink-mute);border-top:1px solid rgba(217,180,90
     async function reload(restore=true){
       const data=await request("load");if(!same())return;
       published=Array.isArray(data.published)?data.published:[];renderPublished();
-      if(restore){showDraft(data.draft);message.textContent=data.draft?(draft?.current?"Saved draft loaded. Preview each report before publishing.":"Saved draft is outdated or from the previous engine. Generate a fresh V4.1 plan."):"Generate a private coach draft.";}
+      if(restore){showDraft(data.draft);message.textContent=data.draft?(draft?.current?"Saved draft loaded. Preview each report before publishing.":"Saved draft is outdated or from the previous engine. Generate a fresh V4.2 plan."):"Generate a private coach draft.";}
       updateButtons();
     }
     async function execute(action,kind){
