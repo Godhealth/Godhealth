@@ -273,7 +273,7 @@ export const foods=[
     "pref": "Olive oil"
   }
 ];
-export function buildGHPlan(detail,options,foods) {
+function buildFoundationPlan(detail,options,foods) {
  const i=detail?.intake?.intake||detail?.engine_run?.input_snapshot?.intake||{}, run=detail?.run||{}, safety=run.safety_flags||{}, scores=run.score_snapshot||{};
  const norm=v=>String(v??"").trim().toLowerCase(), val=k=>i[k], str=k=>String(i[k]??"").trim(), num=k=>str(k)===""?null:Number.isFinite(Number(i[k]))?Number(i[k]):null;
  const clip=(v,l,h)=>Math.max(l,Math.min(h,v)), rnd=(v,d=0)=>Math.round(v*10**d)/10**d, unique=a=>[...new Set(a)];
@@ -289,11 +289,11 @@ export function buildGHPlan(detail,options,foods) {
  if(bmi!==null&&(bmi<18.5||bmi>=40))flags.push("Body size requires individualized qualified review before automated targets.");
  if(goalWeight!==null&&height&&goalWeight/(height/100)**2<18.5)flags.push("Target weight below BMI 18.5 requires review.");
  const clinicalText=[str("GH4_MEDICAL"),str("NU11"),str("MP04A"),str("TR9")].join(" ");
- const medical=norm(val("GH4_MEDICAL"));const noneMedical=["none","no","none known","not applicable","n/a"].includes(medical);
+ const medical=norm(val("GH4_MEDICAL")).replace(/[.!]+$/,"").trim();const noneMedical=["none","no","none known","not applicable","n/a","no medical conditions","no conditions","no medications","no medical conditions or medications"].includes(medical);
  if(!noneMedical)flags.push(medical?"Medical context reported or unclear: qualified review before automated prescriptions.":"Medical context not confirmed; complete the intake before individualized prescriptions.");
  if(/\b(pregnan\w*|postpartum|breastfeed\w*|diabet\w*|insulin|kidney|renal|dialysis|eating disorder|anorexia|bulimia|binge eating|bariatric|cancer|heart failure|fluid restrict\w*|medication)\b/i.test(clinicalText))flags.push("Medical/medication context requires qualified review.");
- const apnea=norm(val("SL5"));if(apnea==="yes"||apnea==="not sure"||!apnea)flags.push("Possible sleep breathing symptoms: seek clinician assessment before escalating training or restriction.");
- const injuryReport=norm(val("TR9"));if(!["","none","no","none known","n/a"].includes(injuryReport))flags.push("Reported pain or movement limitation: agree on individual activity limits before prescribing exercise.");
+ const apnea=norm(val("SL5"));if(apnea==="yes"||apnea==="not sure")dataGaps.push("Reported snoring or possible breathing pauses: discuss sleep assessment, particularly if daytime sleepiness or witnessed pauses are present.");else if(!apnea)dataGaps.push("Sleep breathing symptoms not recorded.");
+ const injuryReport=norm(val("TR9")).replace(/[.!]+$/,"").trim();if(!["","none","no","none known","n/a"].includes(injuryReport))flags.push("Reported pain or movement limitation: agree on individual activity limits before prescribing exercise.");
  const allergy=norm(val("MP04"));if(allergy!=="none known")dataGaps.push("Food allergy / restriction status requires explicit review; automated menu held.");
  if(!str("GH4_MEDICAL"))dataGaps.push("Detailed medical / medication context not yet supplied.");
  const sleep=num("SL1"),strength=num("TR1"),steps=num("PR8"),moderate=num("GH5_MODERATE"),vigorous=num("GH6_VIGOROUS"),water=num("GH3_WATER");
@@ -484,7 +484,7 @@ export function buildGHPlan(detail,options,foods) {
   }else{menu.status="held";menu.reason="Approved foods/portion limits could not meet every daily macro and health-standard constraint. No automatic menu is released; expand the safe catalogue or ask a dietitian.";menu.days=[];}
  }else if(energy)menu.reason="Choose approved options in all five food groups: protein, starch, fruit, vegetables and fats.";
  const nutritionRoadmap={preference:short(str("MP01"))||"Confirm eating style",timing:short(str("MP03")||str("NU2"))||"Agree on regular eating times",cooking:kitchen,barriers:barrier,clientSolution:help||"Discuss what makes meals easier.",preferredFoods:[...likes,...otherFoods].filter(x=>!["Other (describe below)","No preference"].includes(x)),restrictions:short([str("MP04"),str("MP04A"),str("MP10")].filter(Boolean).join(" | "),300),steps:hard.length?["Review medical and dietary restrictions with a qualified professional.","Bring preferred foods, allergies, usual meals and medication details to that review.","Agree on suitable meals, portion guidance, timing and nutrient needs before changing the current diet.","Plan shopping and prep for the agreed foods; review tolerability and follow-up."]:["Choose regular eating times that fit your day.","Choose suitable whole foods from the reviewed preference list and a practical backup meal.","Review the calculated menu, portions, labels, allergies and nutrient adequacy.","Use the grocery list, prepare meals and review adherence, energy and recovery before changing portions."],note:"Food preferences are not a prescription. New ingredients require confirmation and verified nutrient data. Use the Biblical whole-food tradition as a faith-based preference, with scientific nutrient needs and clinical advice taking precedence."};
- const movementAvailable=num("TR4"),equipment=norm(val("TR6")),duration=str("TR5"),injury=norm(val("TR9"));
+ const movementAvailable=num("TR4"),equipment=norm(val("TR6")),duration=str("TR5"),injury=norm(val("TR9")).replace(/[.!]+$/,"").trim();
  const trainingHold=hard.length||(!["","none","no","none known","n/a"].includes(injury));
  const exerciseExamples=equipment.includes("gym")||equipment.includes("dumbbell")||equipment.includes("barbell")||equipment.includes("machines")?["Squat or leg press","Hip hinge","Row","Chest press","Calf raise","Supported carry / core"]:equipment.includes("bands")?["Sit-to-stand","Hip hinge","Band row","Band press","Calf raise","Supported balance"]:["Sit-to-stand","Hip hinge","Wall push-up","Supported row if equipment available","Calf raise","Supported balance"];
  const trainingPlan={status:trainingHold?"held_for_review":"draft_for_coach",reason:trainingHold?"Safety or movement limitation requires individual review.":"Select pain-free exercises and coach-check technique before starting.",sessions:trainingHold?null:(movementAvailable===null?null:Math.min(3,Math.max(0,Math.floor(movementAvailable)))),availableDays:movementAvailable,duration:duration||"confirm with coach",exercises:trainingHold?[]:exerciseExamples,progression:trainingHold?"Do not progress until restrictions are reviewed.":"Start with manageable loads and 1–2 sets of 8–12 controlled repetitions, leaving 2–3 repetitions in reserve; build toward 2–3 sets as tolerated. Progress one variable only after repeatable technique, adequate recovery and no worsening symptoms. Do not prescribe impact for bone health before checking fracture/joint risk.",aerobic:trainingHold?"Await individualized clearance.":"WHO target is 150–300 moderate-equivalent minutes per week from the start as the goal, not an instant requirement. Schedule safe brisk walking or another chosen mode across the week; add gradually from baseline.",fallback:"Use shorter safe sessions only temporarily, not as the health standard."};
@@ -500,4 +500,151 @@ export function buildGHPlan(detail,options,foods) {
   else adaptation="Trend change "+delta+"%: review against the client's goal and performance. Maintain the plan if progress, energy and recovery are acceptable.";
  }
  return {version:"GodHealth Transformation Engine V4.1",status:"coach_review_draft",reviewMode,safetyNote,nutritionRoadmap,clientName:detail?.client?.name||"GodHealth client",runId:run.id||null,goal:str("GL1")||"Not recorded",why:str("GL4")||"Clarify with client",context:{typicalDay:str("GH1_DAY"),foodRecall:str("GH2_FOOD"),energyPattern:str("GH7_ENERGY"),digestion:str("GH8_DIGESTION"),labAvailability:str("GH9_LABS"),schedule:str("PR9"),barrier:str("EN7"),budget:str("NU13"),cooking:str("MP11"),equipment:str("TR6"),trainingDays:num("TR4"),trainingTime:str("TR5"),eatingTimes:str("MP03"),diet:str("MP01"),household:str("EN1"),travel:str("MP13"),favoriteFoods:[...likes,...otherFoods].join(", "),eatingChallenges:[...foodBarriers,foodOther].filter(Boolean).join(", "),eatingSupport:foodHelp,dislikes:str("MP10"),allergy:str("MP04"),medical:str("GH4_MEDICAL"),mealCount:mealCount??null},flags:hard,dataGaps,energy,priorities:priorities.map(({points,...x})=>x),habits,standards:standard,weeks,menu,adaptation,trainingPlan,training:trainingHold?"Held pending qualified review.":"GodHealth standard: 150–300 moderate-equivalent min/week, 2–3 strength days for major muscle groups, progressive bone-loading and balance as appropriate. Coach sets exercise selection, technique and individualized progression around stated equipment, time, pain and recovery.",sources:["Mifflin-St Jeor energy equation: https://pubmed.ncbi.nlm.nih.gov/2305711/","Morton et al. resistance training and protein meta-analysis: https://pubmed.ncbi.nlm.nih.gov/28698222/","WHO Physical Activity: https://www.who.int/europe/news-room/fact-sheets/item/physical-activity","WHO Healthy Diet: https://www.who.int/news-room/fact-sheets/detail/healthy-diet","CDC Sleep: https://www.cdc.gov/sleep/about/","CDC Healthy Weight: https://www.cdc.gov/healthy-weight-growth/losing-weight/","Habit formation review: https://pubmed.ncbi.nlm.nih.gov/39685110/","Time-restricted eating RCT: https://pubmed.ncbi.nlm.nih.gov/35443107/","USDA FoodData Central SR Legacy: https://fdc.nal.usda.gov/ (individual FDC IDs shown; values checked against Batchbase USDA mirror)"],scripture:["Morning with God — Matthew 6:33","Hydrate Your Temple — 1 Corinthians 10:31","Intermittent Fasting — Matthew 6:16–18 (optional, suitable only)","Eat God-Created Food — Genesis 1:29; Genesis 9:3","Move Your Body — 1 Corinthians 6:19–20","Protect Your Bedtime — Psalm 4:8","Renew Your Mind — Romans 12:2"]};
+}
+
+export function buildGHPlan(detail,options,foods){
+ const p=buildFoundationPlan(detail,options,foods);
+ const i=detail?.intake?.intake||detail?.engine_run?.input_snapshot?.intake||{};
+ const g=detail?.intake?.safety_answers||{};
+ const n=k=>{const x=i[k];return x!==null&&x!==undefined&&String(x).trim()!==""&&Number.isFinite(Number(x))?Number(x):null;};
+ const t=(k,max=160)=>String(i[k]??"").replace(/\s+/g," ").trim().slice(0,max);
+ const arr=k=>Array.isArray(i[k])?i[k].map(x=>String(x).slice(0,100)):[];
+ const norm=v=>String(v??"").trim().toLowerCase(), yes=k=>["yes","true"].includes(norm(g[k]));
+ const restricted=p.flags.length>0, urgent=p.reviewMode==="urgent_review", eatingRisk=yes("G4"), sleepRisk=["yes","not sure"].includes(norm(i.SL5));
+ const sleep=n("SL1"),strength=n("TR1"),moderate=n("GH5_MODERATE"),vigorous=n("GH6_VIGOROUS"),active=moderate!==null&&vigorous!==null&&moderate>=0&&vigorous>=0&&moderate+vigorous<=10080?moderate+2*vigorous:null;
+ const goal=t("GL1")||"Build sustainable health habits";
+ const schedule=t("EN5")||t("GH1_DAY")||t("PR9")||"choose a reliable slot in your day";
+ const obstacle=arr("MP14A").filter(x=>x!=="No difficulty"&&!x.startsWith("Other")).concat(t("MP14A_OTHER")||[]).filter(Boolean);
+ const barrier=obstacle.join(", ")||t("EN7")||"busy days";
+ const support=t("MP14")||"prepare before the busiest part of the day";
+ const kitchen=t("MP11")||t("NU12")||"use one practical preparation session";
+ const mealTimes=t("MP03")||t("NU2")||"use regular times that fit your current routine";
+ const wake=t("SL2")||"choose a consistent wake time";
+ const preferredMove=arr("TR7").join(", ")||t("TR7")||"brisk walking or another activity you enjoy";
+ const faith=t("SS2")||"prayer and Scripture";
+ const nutritionAllowed=!restricted&&norm(i.MP04)==="none known";
+ const trainingAllowed=!restricted&&p.trainingPlan.status==="draft_for_coach"&&Number(p.trainingPlan.sessions)>0;
+ const numbersAllowed=!!p.energy&&!restricted&&!eatingRisk;
+ const priority=p.habits[0]?.habit||"Renew Your Mind",second=p.habits[1]?.habit||"Protect Your Bedtime";
+ const sleepTarget=sleep===null?"Record your usual sleep opportunity for seven days":sleep<7?"Protect an additional 15–30 minutes of sleep opportunity if feasible; build toward 7–9 hours":"Keep your current adequate sleep opportunity consistent";
+ const foodTarget=nutritionAllowed?"Work toward at least 400 g of vegetables and fruit and 25 g fibre per day; increase gradually":"Use your current tolerated meals and existing dietary instructions; focus on planning and regular access to food";
+ const activityTarget=trainingAllowed?"Work toward 150–300 moderate-equivalent minutes and at least 2 strength days per week":"Keep activity within your current safe or previously agreed limits; do not increase intensity or load";
+ const trigger=obstacle.includes("Skipping meals")?"Put a meal break in your calendar and have your usual tolerated meal ready.":obstacle.includes("Stress")||obstacle.includes("Emotional eating")?"Name the trigger, take a short pause and use a supportive coping strategy; return to your usual eating routine without compensation.":obstacle.includes("Late evenings")||obstacle.includes("Snacking")?"Plan your usual evening meal and make your intended choices easy to access before the evening becomes busy.":obstacle.includes("Travel")||obstacle.includes("Eating out")||obstacle.includes("Social events")?"Check meal options before leaving home and bring a familiar tolerated backup if needed.":"Decide in advance what your next usual meal and backup will be.";
+ const safePrefix=urgent?"Use this plan only after the urgent concern has been assessed. ":"";
+ const habitContent={
+ "Morning with God":{action:"Attach a short period of "+faith+" to the start of your day. Choose a passage or prayer intention for the week; keep the practice voluntary and meaningful.",cue:"Before opening your phone, or after your usual morning routine.",fallback:"Read one verse or take a moment for prayer when time is limited.",measure:"Record whether your chosen rhythm happened, without judging faith by a score.",verse:"Matthew 6:33"},
+ "Protect Your Bedtime":{action:"Set a realistic wind-down and wake-time routine. "+sleepTarget+". Prepare tomorrow's essentials before bedtime; keep the sleeping area dark, quiet and comfortable.",cue:"Set an evening reminder based on your reported schedule: "+wake+".",fallback:"Return to the normal bedtime routine at the next opportunity.",measure:"Record sleep opportunity and morning restedness; compare weekly averages.",verse:"Psalm 4:8"},
+ "Eat God-Created Food":{action:foodTarget+". "+trigger+" Plan groceries around "+kitchen+".",cue:"Before shopping and before the busiest meal of the day.",fallback:"Use a familiar tolerated meal from your existing routine instead of skipping or compensating.",measure:nutritionAllowed?"Track planned meals completed, produce and food variety.":"Track access to meals and preparation; avoid calorie or weight tracking if unsuitable.",verse:"Genesis 1:29; Genesis 9:3"},
+ "Move Your Body":{action:activityTarget+". Reserve the time in your calendar around "+schedule+".",cue:"At a planned time that fits work and family.",fallback:trainingAllowed?"Use a shorter, comfortable session if time is limited, then return to your schedule.":"Use the time to prepare or organize your existing activity routine; do not add exercise independently.",measure:trainingAllowed?"Track weekly aerobic minutes, strength sessions and recovery.":"Track the practicality of your existing routine and any symptoms; no progression target.",verse:"1 Corinthians 6:19–20"},
+ "Hydrate Your Temple":{action:restricted?"Keep your usual fluids accessible and follow existing fluid instructions; avoid changing volume or forcing water.":"Keep a drink available at meals and breaks. Drink regularly, adjust to heat and activity, and avoid forcing a fixed volume.",cue:"With meals and regular work breaks.",fallback:"Refill your usual drink when you next take a break.",measure:"Track whether the routine fits your day; no compulsory litre target.",verse:"1 Corinthians 10:31"},
+ "Intermittent Fasting":{action:restricted||sleepRisk||norm(i.FA1)!=="yes"?"Maintain regular nourishing meals; no fasting requirement or escalation.":"If you prefer, align meals with a consistent daily eating rhythm; do not extend fasting automatically or sacrifice adequate nourishment.",cue:"At the meal times that fit your day: "+mealTimes+".",fallback:"Return to regular meals; never compensate for a missed fast.",measure:"Record meal regularity, energy and comfort, not fasting duration as a success score.",verse:"Matthew 6:16–18"},
+ "Renew Your Mind":{action:"Write an if–then plan for "+barrier+". Your preferred support: "+support+". Practice restarting at the next opportunity rather than using guilt or all-or-nothing thinking.",cue:"When you notice your recurring barrier.",fallback:"Choose the next manageable action; ask a supportive person for help when needed.",measure:"Record the trigger, response and whether it made the next step easier.",verse:"Romans 12:2"}
+ };
+ p.habits=p.habits.map(h=>({...h,...habitContent[h.habit]}));
+ p.priorities=p.habits.map(h=>({...h}));
+ p.version="GodHealth Transformation Engine V4.2";
+ p.safetyNote=urgent?"An urgent health concern was reported. Seek appropriate urgent local support now if symptoms or immediate danger are present. This document is a coaching concept for use after that concern is assessed.":restricted?"Some medical or safety information needs clarification. Continue existing care instructions. The roadmap focuses on practical habits and does not prescribe new calorie restriction, fasting, fluid targets or exercise progression. Your coach will confirm the appropriate scope.":sleepRisk?"Sleep breathing symptoms were reported. Discuss possible sleep assessment; do not train through unusual sleepiness or concerning symptoms.":"Your plan is based on your answers, not a medical diagnosis. Adjust to your energy and recovery.";
+ p.dataGaps=p.dataGaps.filter(x=>!x.includes("qualified review")&&!x.includes("automated menu held"));
+ p.baseline=[
+ {label:"Main goal",value:goal,target:t("GL3")||"Build a sustainable routine and review progress monthly"},
+ {label:"Sleep",value:sleep===null?"Not recorded":sleep+" hours/night",target:sleepTarget},
+ {label:"Produce",value:t("NU3")||"Not recorded",target:foodTarget},
+ {label:"Movement",value:active===null?"Intensity-specific minutes not recorded":active+" moderate-equivalent min/week",target:activityTarget},
+ {label:"Strength",value:strength===null?"Not recorded":strength+" days/week",target:trainingAllowed?"2–3 suitable sessions/week":"Maintain only the existing safe routine"},
+ {label:"Eating challenge",value:barrier,target:trigger}
+ ];
+ if(numbersAllowed&&n("PR4")!==null)p.baseline.push({label:"Starting body weight",value:n("PR4")+" kg",target:p.energy.goal==="fat loss"&&n("GL5")!==null?n("GL5")+" kg as a personal goal, not a deadline":"Follow suitable weight or performance trends"});
+ p.dailyRoutine=[
+ {time:"After waking",action:"Start with your chosen prayer or Scripture rhythm. Open the curtains or go into daylight when practical. "+(restricted?"Follow existing morning care instructions.":"Drink according to thirst and your routine.")},
+ {time:"First meal",action:"Use "+mealTimes+". Prepare your usual tolerated foods and avoid rushing or skipping when possible."},
+ {time:"Work / daytime",action:"Use your planned break and schedule: "+schedule+". "+trigger},
+ {time:"Movement window",action:trainingAllowed?"Complete the day's planned aerobic or strength session at comfortable effort; use the training table.":"Keep your existing activity routine within established limits; reserve time for practical preparation instead of adding exertion."},
+ {time:"Evening",action:"Prepare tomorrow's food and essentials, then begin your wind-down. "+sleepTarget+"."},
+ {time:"Before sleep",action:"Reflect on the day, mark completed habits and choose tomorrow's first step. No guilt or compensation for missed habits."}
+ ];
+ const available=Math.max(0,Math.min(3,Number(p.trainingPlan.sessions)||0));
+ const duration=Number((t("TR5").match(/\d+/)||[])[0])||30;
+ const eq=norm(i.TR6),gym=/full gym|machines|barbell/.test(eq),db=eq.includes("dumbbell"),band=eq.includes("bands");
+ const trainRows=gym?[["A","Leg press","Chest press","Seated row","Romanian deadlift","Calf raise"],["B","Goblet squat or leg press","Lat pulldown","Machine chest press","Hip thrust","Supported carry"]]:db?[["A","Goblet squat","Dumbbell floor press","One-arm dumbbell row","Dumbbell Romanian deadlift","Calf raise"],["B","Supported split squat","Dumbbell press","One-arm row","Glute bridge","Farmer carry"]]:band?[["A","Sit-to-stand","Band chest press","Band row","Hip hinge","Calf raise"],["B","Supported squat","Band press","Band pull-apart","Glute bridge","Supported balance"]]:[["A","Sit-to-stand","Wall push-up","Prone W raise","Glute bridge","Calf raise"],["B","Supported squat","Incline push-up","Prone reverse fly","Hip hinge","Supported balance"]];
+ if(trainingAllowed){
+  const count=duration<=20?4:5;
+  p.trainingPlan.workouts=trainRows.map(([name,...ex])=>({name:"Full body "+name,exercises:ex.slice(0,count).map(x=>({name:x,sets:strength>=2?2:1,reps:/carry|balance/.test(x.toLowerCase())?"20–30 seconds":"8–12 controlled reps",rest:"60–90 sec"})),note:"Start with a comfortable warm-up. Leave 2–3 repetitions in reserve; use a stable, pain-free range. Never train through concerning symptoms."}));
+  p.trainingPlan.calendar=available===1?["Monday: A (or your chosen available day)","Aim to create a second suitable session as your schedule allows."]:available===2?["Monday: A","Thursday: B"]:["Monday: A","Wednesday: B","Friday: A; alternate B/A/B next week"];
+  p.trainingPlan.calendar.push("Example days only: move sessions to your available days, leaving recovery between full-body sessions.");
+  p.trainingPlan.progression="Weeks 1–4: learn technique and repeat a manageable workload. Weeks 5–12: progress to 2 sets as tolerated, then add a little load only when the top repetition range is repeatable with good form. Weeks 13–26: maintain or progress one variable at a time; reduce load when recovery declines.";
+ }else{
+  p.trainingPlan.workouts=[];p.trainingPlan.calendar=["Use the time you already have available: "+schedule+".","Keep any previously agreed activity routine unchanged; plan equipment, calendar and recovery logistics."];
+  p.trainingPlan.reason="Movement implementation stays within existing suitable limits.";
+ }
+ const startMinutes=active===null?null:Math.max(0,Math.round(active));
+ const ranges=[0,5,10,15,20,25];
+ const stages=["RESTORE","NOURISH","REBUILD","RENEW","OPTIMIZE","SUSTAIN"];
+ const titles=["Build the foundation","Make meals consistent","Build movement capacity","Strengthen resilience","Refine the routine","Make it sustainable"];
+ const bounds=[4,8,13,17,21,26];
+ p.months=stages.map((phase,m)=>{const end=bounds[m],start=m?bounds[m-1]+1:1;let aerobic=null;if(trainingAllowed&&startMinutes!==null){aerobic=startMinutes>=150?startMinutes:Math.min(150,startMinutes+ranges[m]);}
+  return {phase,title:titles[m],weeks:start+"–"+end,focus:m===0?priority:m===1?"Eat God-Created Food":m===2?"Move Your Body":m===3?"Renew Your Mind":m===4?second:"All seven foundations",outcome:[sleepTarget,foodTarget,activityTarget,"Use a repeatable response to "+barrier,"Improve consistency without escalating multiple changes","Keep a weekly routine and next-90-day plan"][m],aerobic:aerobic===null?null:aerobic+" min/week illustrative milestone, not a mandatory increase"};
+ });
+ const times=["Morning","Midday","Evening"], mealCount=p.context.mealCount||3;
+ const favorites=p.nutritionRoadmap.preferredFoods||[];
+ const protein=arr("MP05").filter(x=>!["Other (describe below)","No preference"].includes(x));
+ const starch=arr("MP06").filter(x=>!["Other (describe below)","No preference"].includes(x));
+ const veg=arr("MP08").filter(x=>!["Other (describe below)","No preference"].includes(x));
+ const fruit=arr("MP09").filter(x=>!["Other (describe below)","No preference"].includes(x));
+ const fats=arr("MP07").filter(x=>!["Other (describe below)","No preference"].includes(x));
+ const pick=(a,k)=>a.length?a[k%a.length]:"a familiar tolerated option";
+ p.nutritionRoadmap.steps=[ "Plan the coming day's meals around "+mealTimes+". "+trigger,"Set one shopping time and one preparation time within "+kitchen+". Start from foods already tolerated and available.","Use your preferred foods and the existing meal rhythm. Prepare a familiar backup for "+barrier+". "+support+".","Review meal completion, comfort and energy weekly. Keep the practical changes that work and change one variable at a time." ];
+ p.nutritionRoadmap.framework=nutritionAllowed?Array.from({length:7},(_,d)=>({day:d+1,meals:Array.from({length:mealCount},(_,m)=>({label:mealCount===2?["First meal","Second meal"][m]:mealCount===4?["First meal","Second meal","Third meal","Fourth meal"][m]:times[m]||"Meal "+(m+1),idea:m===0?"Combine "+pick(protein,d)+" with "+pick(starch,d)+" and "+pick(fruit,d)+".": "Combine "+pick(protein,d+m)+" with "+pick(veg,d+m)+", "+pick(starch,d+m)+" and "+pick(fats,d+m)+" if suitable."})),prep:d===0||d===3?"Prepare ingredients for the next two days using safe storage.":"Use the prepared ingredients or your familiar backup."})):Array.from({length:7},(_,d)=>({day:d+1,meals:Array.from({length:mealCount},(_,m)=>({label:"Meal "+(m+1),idea:"Keep your current familiar, tolerated meal and existing portion guidance. Prepare it in advance or arrange reliable access."})),prep:d===0||d===3?"Plan groceries and prepare only your existing suitable foods.":d===2?"Practice the backup plan for "+barrier+".":"Follow your existing meal routine; no new restriction or ingredient required."}));
+ p.nutritionRoadmap.frameworkTitle=nutritionAllowed?"Seven-day meal ideas from your stated preferences (confirm tolerated ingredients; calculated menu follows if available)":"Seven-day practical meal organization (existing tolerated meals; no prescribed diet change)";
+ p.nutritionRoadmap.note="The Biblical whole-food tradition guides food choices. Use actual tolerances, individual nutritional needs and existing dietary instructions. Preference-based ideas are not calculated menus.";
+ p.nutritionRoadmap.shoppingGroups=[["Protein",protein],["Grains and starches",starch],["Vegetables",veg],["Fruit",fruit],["Fats",fats],["Other preferred foods",favorites.filter(x=>![...protein,...starch,...veg,...fruit,...fats].includes(x))]].filter(x=>x[1].length).map(([group,items])=>({group,items}));
+ if(!p.menu.days.length)p.menu.reason=restricted?"The practical meal schedule and shopping organization are ready. Individual calorie and gram targets are not assigned from incomplete or restricted health information.":"The meal ideas and planning structure are ready. Select confirmed foods in the coach dashboard to calculate portions and nutrient totals.";
+ p.weeks=p.weeks.map((w,j)=>{
+ const m=j<4?0:j<8?1:j<13?2:j<17?3:j<21?4:5;
+ const focus=j<4?priority:m===1?"Eat God-Created Food":m===2?"Move Your Body":m===3?"Renew Your Mind":m===4?second:w.focus;
+ const h=habitContent[focus]||habitContent["Renew Your Mind"];
+ const safeSteps=[
+ ["Set the first habit cue: "+h.cue,"Prepare your environment tonight for tomorrow's routine.","Record your starting routine and choose the simplest action you can repeat."],
+ ["Repeat the first habit at its planned cue each day.","Set a reminder and prepare essentials before the busy period.","Mark completion in a simple seven-day checklist."],
+ ["Identify the situation that disrupts your habit: "+barrier+".","Use your practical fallback: "+h.fallback,"Ask a supportive person to help remove one obstacle."],
+ ["Review which days your first habit happened.","Keep the successful cue and simplify the biggest obstacle.","Choose the next habit while keeping the first one in place."],
+ ["Write your usual meal times: "+mealTimes+".","Put meal breaks into your calendar.","Prepare your existing tolerated meals before the busiest period."],
+ ["Choose one shopping time around "+kitchen+".","Make a list of the foods you already use and tolerate.","Organize storage and a familiar backup meal."],
+ ["Name your hardest eating moment: "+barrier+".",trigger,"Test your support idea: "+support+"."],
+ ["Compare the planned meal routine with what happened.","Keep the meal preparation step that worked best.","Write next week's grocery and backup meal plan."],
+ ["Reserve realistic calendar slots around "+schedule+".","Organize shoes, clothing, equipment or transport for the activity you already do.","Record how your existing activity routine fits your day without increasing it."],
+ ["Prepare the next existing activity session the night before.","Keep your agreed technique and limits unchanged.","Record how you felt and whether the slot worked."],
+ ["Identify the most convenient route or space for your existing activity.","Arrange practical support or access for the current routine.","Review time, comfort and recovery rather than adding intensity."],
+ ["Protect rest time before and after the current routine.","Remove one unnecessary scheduling conflict.","Record unusual symptoms or persistent recovery difficulties for appropriate follow-up."],
+ ["Review the first 12 weeks of habit completion.","Identify the two changes that most improved your routine.","Set one realistic next action with your coach."],
+ ["Write down one thought or trigger that interrupts your routine.","Choose a constructive response aligned with Romans 12:2.","Practice the response in one real situation."],
+ ["Identify your busiest or most stressful time of day.","Arrange a short rest or reflection opportunity within your current routine.","Write a support contact and fallback for that situation."],
+ ["Choose one location at home where you can prepare tomorrow's essentials.","Move useful items into easy reach.","Ask the household for one change that makes your routine easier."],
+ ["Look at your habit completion for the previous two weeks.","Simplify the habit you miss most often.","Keep the cue that is easiest to repeat."],
+ ["Review your habit, rest and routine records.","Identify what is improving and what remains difficult.","Choose one logistical change, not a new restrictive target."],
+ ["List meals you enjoy and already tolerate.","Organize your grocery list around those familiar choices.","Choose a practical backup meal and preparation time."],
+ ["Review whether existing activity times fit your work and family schedule.","Prepare an alternative time for a disrupted day.","Keep the current suitable activity limits and recovery routine."],
+ ["Review your initial goal and the habits that support it.","Choose the next manageable habit improvement.","Write what you will maintain rather than constantly adding changes."],
+ ["Plan next week's meals, rest, faith rhythm and existing activities.","Prepare your calendar and shopping list.","Use the daily checklist without relying on motivation."],
+ ["Pick a realistic disruption such as travel or a busy weekend.","Prepare your familiar meal, routine supplies and support in advance.","Return to the normal routine at the next opportunity."],
+ ["Write a weekly schedule you can maintain after the program.","Choose a simple way to track your agreed habits.","Arrange ongoing support and follow-up."],
+ ["Write three early signs that your routine is slipping.","Choose a small restart action and a supportive contact.","Practice your fallback without compensation or guilt."],
+ ["Review six months of routine changes and habit completion.","Write the habits you will keep and what still needs support.","Set your next 90-day routine goal and review date."]
+ ];
+ let steps=restricted?safeSteps[j]:[...w.steps];
+ if(!restricted){
+  if(j<4)steps=[h.action, ...safeSteps[j].slice(1)];
+  if(j===4||j===5||j===6||j===7)steps=[...safeSteps[j]];
+  if(j===4&&nutritionAllowed)steps[2]=foodTarget+". Use your confirmed preferred ingredients.";
+  if(j===8&&trainingAllowed)steps=["Schedule your "+available+" planned strength session(s) in your available days.","Use Workout A/B and comfortable technique; complete the sets listed in your training table.","Record effort and recovery before progressing."];
+  if(j===9&&trainingAllowed)steps=["Repeat the planned strength sessions with the same exercises.","Add repetitions within the prescribed range only when form and recovery are good.","Keep 2–3 repetitions in reserve and log your sets."];
+  if(j===10&&trainingAllowed)steps=["Schedule "+preferredMove+" at a comfortable conversational intensity.","Record moderate-equivalent minutes across the week.","Build toward the WHO target gradually; repeat the previous workload if recovery is poor."];
+  if(j===18&&nutritionAllowed)steps=["Review your seven-day meal plan and ingredient variety.","Use familiar suitable alternatives only after checking allergies and equivalent portions.","Check the grocery list, actual labels and nutrient adequacy."];
+ }
+ if(urgent)steps=steps.map(x=>safePrefix+x);
+ return {...w,focus,action:"",personalAction:h.action,steps,dailyAnchor:"Keep the seven foundations; this week's main cue: "+h.cue,measure:restricted?"Record completion of the planned routine actions; note what helped or got in the way.":w.measure,decision:j===3||j===7||j===12||j===16||j===20||j===25?"Review progress with Coach Robin. Keep what works; adjust one practical barrier at a time.":"Repeat this week if the action is not yet sustainable. Continue existing medical or activity limits."};
+ });
+ p.adaptation=restricted?"Review habit consistency, meal access, sleep opportunity and the practicality of the daily schedule. Adjust logistical barriers first. Do not automatically change calories, fasting, fluid amounts or exercise intensity.":p.adaptation;
+ p.training=trainingAllowed?"Your weekly strength and aerobic structure is designed around the reported available days and equipment. Progress when technique and recovery support it.":"Your movement roadmap focuses on scheduling, access, equipment and the existing suitable routine.";
+ p.sources.push("ACSM 2026 resistance training position stand (healthy adults): https://acsm.org/resistance-training-guidelines-update-2026/");
+ return p;
 }
