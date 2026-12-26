@@ -80,56 +80,84 @@ async function makePdf(plan:any,report:string,approved=false){
  for(const ln of wrap(name,fonts.bold,18,R-M)){draw(ln,M,cy,18,fonts.bold,white);cy-=25;}
  cy-=25;draw("SIX MONTHS / 26 WEEKS",M,cy,12,fonts.bold,gold);cy-=35;
  for(const ln of wrap("Your seven foundational habits. Your personal priorities. Your sustainable transformation.",fonts.regular,14,R-M)){draw(ln,M,cy,14,fonts.regular,white);cy-=22;}
- page.drawRectangle({x:M,y:107,width:R-M,height:75,color:rgb(.10,.17,.27)});draw(approved?"COACH REVIEWED":"COACH REVIEW DRAFT",M+15,155,12,fonts.bold,gold);draw(approved?"Personal coaching guidance, not a medical diagnosis or treatment.":"Not a diagnosis or treatment. Not approved for automatic delivery.",M+15,131,10,fonts.regular,white);draw("PRIVATE EDITION / V4.1",M,50,9,fonts.regular,white);
- if(plan.safetyNote&&plan.reviewMode!=="standard"){newPage("Before you begin");h(plan.reviewMode==="urgent_review"?"Important: seek appropriate support":"A note before you begin");text(plan.safetyNote,12);if(plan.flags?.length){h("Items to discuss");for(const f of plan.flags)text("- "+f,11);}block("How to use your roadmap",plan.reviewMode==="standard"?"Work on the first priorities, maintain the seven foundations, and review progress with your coach.":"The complete roadmap remains available. It is educational and conditional; follow existing care instructions and obtain suitable professional guidance before implementing changes.");}
+ page.drawRectangle({x:M,y:107,width:R-M,height:75,color:rgb(.10,.17,.27)});draw(approved?"COACH REVIEWED":"COACH REVIEW DRAFT",M+15,155,12,fonts.bold,gold);draw(approved?"Personal coaching guidance, not a medical diagnosis or treatment.":"Not a diagnosis or treatment. Not approved for automatic delivery.",M+15,131,10,fonts.regular,white);draw("PRIVATE EDITION / V4.2",M,50,9,fonts.regular,white);
+ function introNote(){
+  if(!plan.safetyNote)return;
+  const lines=wrap(plan.safetyNote,fonts.regular,10,R-M-28),height=lines.length*14+38;
+  ensure(height+12);page.drawRectangle({x:M,y:y-height+7,width:R-M,height,color:white,borderColor:line,borderWidth:.6});
+  draw(plan.reviewMode==="urgent_review"?"IMPORTANT / URGENT SUPPORT":"PERSONAL PLAN NOTE",M+14,y-7,9,fonts.bold,darkGold);
+  let yy=y-25;for(const ln of lines){draw(ln,M+14,yy,10,fonts.regular,muted);yy-=14;}y-=height+13;
+ }
+ function routine(){
+  h("Your daily rhythm");
+  for(const entry of plan.dailyRoutine||[])block(entry.time,entry.action);
+ }
+ function targetRows(){
+  h("Starting point and next target");
+  for(const row of plan.baseline||[]){block(row.label,row.value);text("Next: "+row.target,10.5,fonts.regular,muted);rule();}
+ }
  if(report==="summary"){
-  newPage("Executive overview");h("Your objective");block("Goal",plan.goal);block("Why this matters",plan.why);if(plan.reviewMode==="standard"&&plan.safetyNote)text(plan.safetyNote,10,fonts.regular,muted);
+  newPage("Executive overview");introNote();h("Your objective");block("Goal",plan.goal);block("Why this matters",plan.why);
   if(plan.flags.length&&!plan.safetyNote){h("Safety review required");for(const f of plan.flags)text("- "+f,11,fonts.bold);text("Do not progress calorie, fasting or exercise prescriptions until the appropriate qualified professional has reviewed the restrictions.");}
   h("First priorities");for(const [n,p] of plan.priorities.slice(0,3).entries()){block("Priority "+(n+1)+" / "+p.habit,p.reason);text(p.action);text("Measure: "+p.measure,10,fonts.regular,muted);rule();}
-  h("Energy estimate");if(plan.energy){block("Estimated energy",plan.energy.ree+" kcal REE / "+plan.energy.tdee+" kcal TDEE");block("Starting range",plan.energy.low+"-"+plan.energy.high+" kcal/day; protein estimate "+plan.energy.proteinLow+"-"+plan.energy.proteinHigh+" g/day");text(plan.energy.note,10,fonts.regular,muted);}else text("Individual calorie and protein prescriptions are held for qualified review.");
-  h("Context to use in coaching");for(const [key,value] of Object.entries(plan.context)){if(value!==null&&value!=="")block(key.replace(/([A-Z])/g," $1"),safeText(value,350));}
-  if(plan.dataGaps.length){h("Information to confirm");for(const gap of plan.dataGaps)text("- "+gap);}
+  targetRows();
+  h("Energy estimate");if(plan.energy){block("Estimated energy",plan.energy.ree+" kcal REE / "+plan.energy.tdee+" kcal TDEE");block("Starting range",plan.energy.low+"-"+plan.energy.high+" kcal/day; protein estimate "+plan.energy.proteinLow+"-"+plan.energy.proteinHigh+" g/day");text(plan.energy.note,10,fonts.regular,muted);}else text("Focus first on your daily routine, meal access and consistency. Individual calorie and protein targets are not assigned from incomplete or restricted health information.");
+  newPage("Your daily rhythm");routine();
+  h("First-week commitment");for(const [idx,step] of (plan.weeks?.[0]?.steps||[]).entries())block("Action "+(idx+1),step);
+  if(!approved&&plan.coachSupplement?.length){h("Coach-confirmed intake additions");for(const note of plan.coachSupplement)text(note,10);}
+  if(!approved&&plan.flags?.length){h("Coach context");for(const flag of plan.flags)text(flag,10);}
+  if(!approved&&plan.dataGaps?.length){h("Information to confirm");for(const gap of plan.dataGaps)text(gap,10);}
  }else if(report==="lifestyle"){
-  newPage("Foundations");h("Seven Daily Temple Habits");text("All seven foundations begin in week one. The order of coaching attention follows the client's reported barriers, not a spiritual ranking. Health standards remain the goal, with individualized safe progression.");
+  newPage("Foundations");introNote();h("Seven Daily Temple Habits");text("All seven foundations begin in week one. The order of coaching attention follows the client's reported barriers, not a spiritual ranking. Health standards remain the goal, with individualized safe progression.");
   if(plan.flags.length&&!plan.safetyNote){h("Safety review");for(const f of plan.flags)text("- "+f,11,fonts.bold);}
-  for(const habit of plan.habits){h(habit.habit);text(habit.reason);block("Action",habit.action);block("Daily cue",habit.cue);block("Temporary fallback",habit.fallback);block("Measure",habit.measure);rule();}
+  for(const habit of plan.habits){h(habit.habit);text(habit.reason);block("Action",habit.action);block("Daily cue",habit.cue);block("Temporary fallback",habit.fallback);block("Measure",habit.measure);if(habit.verse)block("Scripture",habit.verse);rule();}
+  newPage("Daily routine");routine();
   newPage("Movement and recovery");h("Your movement plan");text(plan.training);const t=plan.trainingPlan;
-  block("Status",t.status);block("Availability",(t.availableDays??"Not reported")+" days / "+t.duration);block("Proposed sessions",t.sessions??"Held for review");if(t.exercises.length)block("Coach-selected exercise examples",t.exercises.join(" | "));block("Progression",t.progression);block("Aerobic activity",t.aerobic);block("Fallback",t.fallback);
+  block("Availability",(t.availableDays??"Not reported")+" days / "+t.duration);if(t.sessions!==null)block("Weekly strength sessions",t.sessions);for(const item of t.calendar||[])text(item,11);
+  for(const workout of t.workouts||[]){
+   h(workout.name);
+   for(const exercise of workout.exercises)block(exercise.name,exercise.sets+" set(s) x "+exercise.reps+" | Rest "+exercise.rest);
+   text(workout.note,10,fonts.regular,muted);
+  }
+  if(t.workouts?.length){block("Progression",t.progression);block("Aerobic activity",t.aerobic);}else block("Practical routine","Reserve suitable times, prepare equipment and maintain existing safe activity limits.");
+  block("Fallback",t.workouts?.length?t.fallback:"Prepare the next existing session or protect recovery time; no added training intensity is needed.");
   h("Health standards");for(const [key,value] of Object.entries(plan.standards))block(key,value);
   newPage("Your journey");h("Six months. One foundation.");text("Build your seven habits from the beginning. Your first priority is "+(plan.habits?.[0]?.habit||"your biggest barrier")+". Each stage includes a review; do not progress simply because another week begins.",12);
-  for(const [idx,phase] of ["RESTORE","NOURISH","REBUILD","RENEW","OPTIMIZE","SUSTAIN"].entries()){const list=plan.weeks.filter((w:any)=>w.phase===phase);block("MONTH "+(idx+1)+" / "+phase,"Weeks "+list[0]?.week+"–"+list[list.length-1]?.week+"  |  "+list.map((w:any)=>w.title).join(" · "));rule();}
+  for(const [idx,month] of (plan.months||[]).entries()){block("MONTH "+(idx+1)+" / "+month.phase,"Weeks "+month.weeks+" | "+month.title);text("Focus: "+month.focus+". "+month.outcome,11);if(month.aerobic)text(month.aerobic,10,fonts.regular,muted);rule();}
   for(const w of plan.weeks){
    newPage("Week "+String(w.week).padStart(2,"0")+" / "+w.phase);
    page.drawRectangle({x:M,y:y-70,width:R-M,height:80,color:navy});
    draw("WEEK "+String(w.week).padStart(2,"0")+"  /  26",M+16,y-15,11,fonts.bold,gold);
    const titles=wrap(w.title,fonts.serif,23,R-M-32);
    let yy=y-42;for(const ln of titles.slice(0,2)){draw(ln,M+16,yy,23,fonts.serif,white);yy-=25;}y-=91;
-   block("Your focus",w.focus);text(w.action,12);
+   block("Your focus",w.focus);if(w.action)text(w.action,12);
    h("Your actions this week");
    const tasks=Array.isArray(w.steps)?w.steps:[w.personalAction];
    for(const [i,task] of tasks.entries()){const lines=wrap(task,fonts.regular,11.5,R-M-31);const height=Math.max(42,lines.length*16+19);ensure(height+9,"Week "+w.week+" continued");page.drawRectangle({x:M,y:y-height+10,width:R-M,height,color:white,borderColor:line,borderWidth:.5});draw(String(i+1).padStart(2,"0"),M+10,y-7,10,fonts.bold,darkGold);let ty=y-7;for(const ln of lines){draw(ln,M+31,ty,11.5,fonts.regular,ink);ty-=16;}y-=height+8;}
-   block("Daily anchor",w.dailyAnchor||w.personalAction);block("How to measure progress",w.measure);
+   block("Daily anchor",w.dailyAnchor||w.personalAction);block("How to measure progress",w.measure);if(w.weeklyAerobic)block("Movement milestone",w.weeklyAerobic);
    if(w.decision)block("Before moving to next week",w.decision);
    ensure(55,"Week "+w.week+" notes");draw("MY REFLECTION / COACH NOTES",M,y,9,fonts.bold,darkGold);y-=20;for(let n=0;n<2;n++){page.drawLine({start:{x:M,y},end:{x:R,y},thickness:.5,color:line});y-=21;}
   }
   h("Progress review");text(plan.adaptation);
   h("Biblical foundations");for(const item of plan.scripture)text(item,10);
  }else{
-  newPage("Personal nutrition");h("Targets and safety");block("Eating style",plan.context.diet||"Not confirmed");block("Preferred meals per day",plan.context.mealCount??"Not confirmed");block("Practical context",[plan.context.cooking,plan.context.budget,plan.context.eatingTimes].filter(Boolean).join(" | ")||"Clarify with coach.");
+  newPage("Personal nutrition");introNote();h("Your nutrition strategy");block("Eating style",plan.context.diet||"Not confirmed");block("Preferred meals per day",plan.context.mealCount??"Not confirmed");block("Practical context",[plan.context.cooking,plan.context.budget,plan.context.eatingTimes].filter(Boolean).join(" | ")||"Clarify with coach.");
   if(plan.energy)block("Estimated starting targets",plan.energy.low+"-"+plan.energy.high+" kcal; protein "+plan.energy.proteinLow+"-"+plan.energy.proteinHigh+" g/day (coach review).");
   if(plan.nutritionRoadmap){const n=plan.nutritionRoadmap;h("Your practical nutrition roadmap");block("Your preferred rhythm",n.timing);block("Your cooking routine",n.cooking);block("Your difficult moments",n.barriers);block("What helps you",n.clientSolution);if(n.preferredFoods?.length)block("Foods you enjoy",n.preferredFoods.join(", "));if(n.restrictions)block("Foods or restrictions to confirm",n.restrictions);h("Your next steps");for(const [idx,step] of n.steps.entries())block("Step "+(idx+1),step);text(n.note,10,fonts.regular,muted);}
+  if(!plan.menu.days.length&&plan.nutritionRoadmap?.framework?.length){newPage("Seven-day meal organization");h(plan.nutritionRoadmap.frameworkTitle);for(const day of plan.nutritionRoadmap.framework){h("Day "+day.day);for(const meal of day.meals)block(meal.label,meal.idea);text(day.prep,10,fonts.regular,muted);rule();}if(plan.nutritionRoadmap.shoppingGroups?.length){h("Your preferred shopping list");text("Use only foods already known to be suitable for you; confirm unfamiliar ingredients before use.",10);for(const group of plan.nutritionRoadmap.shoppingGroups)block(group.group,group.items.join(", "));}}
   block("Menu status",plan.menu.reason);
-  for(const note of plan.menu.notes)text(note,10,fonts.regular,muted);
+  if(plan.menu.days.length)for(const note of plan.menu.notes)text(note,10,fonts.regular,muted);
   if(plan.menu.days.length){
    for(const d of plan.menu.days){newPage("Day "+d.day+" / Seven-day menu");h("Day "+d.day+" meal rhythm");block("Estimated daily totals",d.totals.kcal+" kcal | P "+d.totals.p+" g | C "+d.totals.c+" g | F "+d.totals.f+" g | fibre "+d.totals.fibre+" g | produce "+d.totals.produce+" g | sodium "+d.totals.sodium+" mg");
     for(const m of d.meals){h(m.name);for(const x of m.ingredients)text(x.grams+" g - "+x.food+" (FDC "+x.fdc+")",10);text(m.kcal+" kcal | P "+m.protein+" g | C "+m.carbs+" g | F "+m.fat+" g",10,fonts.bold);text(m.prep,9.5,fonts.regular,muted);rule();}}
    newPage("Shopping and preparation");h("Weekly ingredients");for(const x of plan.menu.shopping)text(x.food+" - "+x.grams+" g edible portion (FDC "+x.fdc+")",10);text("Purchase quantities differ for uncooked foods and trimmings. Batch cook suitable foods and refrigerate/freeze safely. Confirm cost, household portions and tolerated seasonings.");
   }
-  newPage("Nutrient review");h("Micronutrient verification");text(plan.micronutrients?.reason||"Micronutrient data not audited.");
+  if(plan.menu.days.length){newPage("Nutrient review");h("Micronutrient verification");text(plan.micronutrients?.reason||"Micronutrient data not audited.");
   if(plan.micronutrients?.days){for(const d of plan.micronutrients.days){block("Day "+d.day,Object.entries(d.amounts).map(([k,v]:any)=>k+": "+(v.complete?v.amount+" "+v.unit:"unknown")).join(" | "));}}
-  h("Before use");text("This is an estimated coach draft, not a medically individualized complete diet. Verify allergy and cross-contact safety, nutrient adequacy including iodine/B12/D/calcium/iron/omega-3, cooking safety, actual labels, portion practicality and clinical restrictions before sharing. Biblical dietary choices are faith-based; they are not medical claims.");
+  text("Nutrient totals are estimates. Check actual food labels, allergies and dietary suitability; micronutrient adequacy is not established by macro totals alone.",10,fonts.regular,muted);}
+  h("Biblical foundations");text("Genesis 1:29 and Genesis 9:3: choose nourishing, suitable whole foods. 1 Corinthians 10:31: eat and drink with gratitude. Biblical dietary preferences guide food selection; science and individual suitability guide portions and nutrient needs.");
  }
- newPage("Evidence and review");h("Evidence foundations");for(const source of plan.sources)text(source,10);h("Coach review");text("Review all assumptions, safety, targets, preferences, menu variety and actual progress before implementing. The KCA is a self-reported coaching tool, not a clinically validated measure of health or spiritual worth. No guaranteed rate of progress.");
+ newPage("Evidence and review");h("Evidence foundations");for(const source of plan.sources)text(source,10);h("Your next step");text("Start with the first week, keep the seven foundations, and review consistency and recovery with Coach Robin. Your KCA reflects self-reported habits; it is not a clinical diagnosis or a measure of spiritual worth. Results vary.");
  pdf.setTitle("GodHealth "+title+(approved?" - Coach Reviewed":" - Coach Review Draft"));pdf.setAuthor("GodHealth");return await pdf.save();
 }
 Deno.serve(async(req:Request)=>{
@@ -161,7 +189,7 @@ Deno.serve(async(req:Request)=>{
   const asBase64=(pdf:Uint8Array)=>{if(pdf.length>5*1024*1024)throw Error("Report too large.");let binary="";for(let i=0;i<pdf.length;i+=8192)binary+=String.fromCharCode(...pdf.subarray(i,i+8192));return btoa(binary);};
   if(action!=="generate"){
    const draft=source.draft;
-   if(!draftId||!draft||draft.id!==draftId||!draft.current||draft.plan?.version!=="GodHealth Transformation Engine V4.1")return json(req,{error:"The saved draft is missing or uses an older engine. Generate a new V4.1 draft."},409);
+   if(!draftId||!draft||draft.id!==draftId||!draft.current||draft.plan?.version!=="GodHealth Transformation Engine V4.2")return json(req,{error:"The saved draft is missing or uses an older engine. Generate a new V4.2 draft."},409);
    const plan=draft.plan;
    if(action==="publish"){
     if(body.review_confirmed!==true)return json(req,{error:"Review the PDFs and confirm approval first."},400);
@@ -181,7 +209,7 @@ Deno.serve(async(req:Request)=>{
   }
   const {data:detail,error}=await sb.rpc("kca_coach_dashboard_run_detail",{p_run_id:runId});if(error||!detail?.run||detail.run.id!==runId)return json(req,{error:"Assessment unavailable."},404);
   const o=body.options||{},ids=new Set(foods.map(f=>f.id));
-  const options={foodReviewConfirmed:o.foodReviewConfirmed===true,approvedFoods:Array.isArray(o.approvedFoods)?o.approvedFoods.filter((x:unknown)=>typeof x==="string"&&ids.has(x)).slice(0,foods.length):[],progress:{
+  const options={coachSupplement:{confirmedNoRestrictions:o.coachSupplement?.confirmedNoRestrictions===true,confirmedNoAllergies:o.coachSupplement?.confirmedNoAllergies===true,diet:typeof o.coachSupplement?.diet==="string"?o.coachSupplement.diet.slice(0,100):"",meals:typeof o.coachSupplement?.meals==="string"?o.coachSupplement.meals.slice(0,40):""},foodReviewConfirmed:o.foodReviewConfirmed===true,approvedFoods:Array.isArray(o.approvedFoods)?o.approvedFoods.filter((x:unknown)=>typeof x==="string"&&ids.has(x)).slice(0,foods.length):[],progress:{
    previousAvgKg:validNumber(o.progress?.previousAvgKg,20,400),recentAvgKg:validNumber(o.progress?.recentAvgKg,20,400),adherence:validNumber(o.progress?.adherence,0,100),sleepHours:validNumber(o.progress?.sleepHours,0,24),days:validNumber(o.progress?.days,0,365),weighins:validNumber(o.progress?.weighins,0,365),recovery:["good","poor"].includes(o.progress?.recovery)?o.progress.recovery:"unknown"}};
   const plan=buildGHPlan(detail,options,foods);plan.micronutrients=await micronutrients(plan);
   const {data:id,error:saveError}=await admin.rpc("gh_v4_save_draft",{p_actor:actor,p_run:runId,p_plan:plan,p_fingerprint:source.fingerprint});
